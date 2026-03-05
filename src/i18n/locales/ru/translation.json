@@ -1,0 +1,1030 @@
+{
+  "tray": {
+    "settings": "Настройки...",
+    "checkUpdates": "Проверить обновления...",
+    "copyLastTranscript": "Скопировать последнюю транскрипцию",
+    "unloadModel": "Unload Model",
+    "quit": "Выход",
+    "cancel": "Отмена"
+  },
+  "sidebar": {
+    "general": "Общие",
+    "models": "Модели",
+    "advanced": "Продвинутые",
+    "postProcessing": "Постобработка",
+    "history": "История",
+    "debug": "Отладка",
+    "about": "О программе",
+    "textReplacement": "Обработка текста",
+    "transcribeFile": "Транскрипция файла",
+    "voiceCommands": "Голосовые команды",
+    "aiReplace": "AI Замена",
+    "browserConnector": "Коннектор браузера",
+    "audioProcessing": "Обработка речи"
+  },
+  "textReplacement": {
+    "title": "Обработка текста",
+    "description": "Автоматически заменяет текстовые шаблоны в транскрипции. Полезно для исправления часто неверно распознанных слов и единообразного форматирования.",
+    "enable": "Включить замену текста",
+    "enableDescription": "Применять правила замены ко всем транскрипциям после обработки.",
+    "cleanupTitle": "Очистка речи",
+    "cleanupDescription": "Автоматическое удаление артефактов речи из итогового текста.",
+    "beforeLlm": "Применять перед постобработкой LLM",
+    "beforeLlmDescription": "Если включено, замена текста применяется ДО обработки LLM. Это предотвращает изменение LLM ваших шаблонов замены.",
+    "helpTitle": "Как использовать специальные символы",
+    "escapeSequences": "Экранированные последовательности",
+    "escapeIntro": "Используйте эти коды, чтобы искать или вставлять специальные символы:",
+    "escapeNewline": "Перевод строки (LF - стиль Unix/Mac)",
+    "escapeCRLF": "Перевод строки (CRLF - стиль Windows)",
+    "escapeCarriageReturn": "Возврат каретки (CR - старый стиль Mac)",
+    "escapeTab": "Символ табуляции",
+    "escapeBackslash": "Символ обратной косой черты",
+    "escapeUnicode": "Unicode-символ (например, \\u{200D} для Zero Width Joiner)",
+    "optionsTitle": "Параметры",
+    "caseSensitiveTitle": "Учет регистра",
+    "caseSensitiveDesc": "Если включено, 'Hello' и 'hello' считаются разными. Если выключено, совпадут оба варианта.",
+    "caseSensitiveTooltip": "Переключить учет регистра",
+    "caseSensitiveShort": "Aa",
+    "regexTitle": "Регулярное выражение",
+    "regexDesc": "Включите, чтобы использовать regex-шаблоны для расширенного сопоставления. Используйте $1, $2 в замене для групп захвата.",
+    "regexTooltip": "Переключить режим regex",
+    "regexShort": ".*",
+    "examples": "Примеры",
+    "exampleTypo": "(исправить опечатку)",
+    "exampleParagraph": "(двойной интервал после точек)",
+    "exampleRegex": "(удалить повторяющиеся слова)",
+    "noteTitle": "Примечание:",
+    "noteContent": "Для преобразования окончаний строк Windows используйте опцию 'Convert LF to CRLF' в расширенных настройках - она делает это автоматически при вставке через буфер обмена.",
+    "fromPlaceholder": "Найти текст...",
+    "toPlaceholder": "Заменить на...",
+    "emptyValue": "(пусто)",
+    "delete": "Удалить правило",
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "clickToEdit": "Нажмите для редактирования",
+    "empty": "Правил замены пока нет. Добавьте правило выше, чтобы начать.",
+    "fuzzyWordCorrectionTitle": "Нечеткая коррекция слов",
+    "fuzzyWordCorrectionDescription": "Добавьте слова, которые часто распознаются неверно (имена, технические термины). Система автоматически исправит похожие по звучанию слова.",
+    "fuzzyHowItWorksTitle": "Как работает нечеткая коррекция",
+    "fuzzyHowItWorksIntro": "Этот алгоритм исправляет неверно распознанные слова, сравнивая их с вашим списком двумя методами:",
+    "fuzzySoundsLikeTitle": "Похоже по звучанию (фонетика):",
+    "fuzzySoundsLikeDescription": "Определяет, что \"edge\" и \"etch\" звучат похоже.",
+    "fuzzyLooksLikeTitle": "Похоже по написанию (Levenshtein):",
+    "fuzzyLooksLikeDescription": "Ловит опечатки вроде \"srart\" вместо \"start\".",
+    "fuzzyTip": "Совет: если коррекция срабатывает слишком агрессивно, уменьшите чувствительность ниже.",
+    "multiWordMatchingLabel": "Включить сопоставление нескольких слов (N-граммы)",
+    "multiWordMatchingDescription": "Сопоставляет до 3 произнесённых токенов как один пользовательский термин (пример: 'Chat G P T' -> 'ChatGPT'). Отключите, если коррекции слишком агрессивные.",
+    "correctionSensitivityLabel": "Чувствительность коррекции",
+    "correctionSensitivityDescription": "Порог нечеткого совпадения (0.0 = только точные совпадения, 1.0 = принимать любое). Значение по умолчанию 0.18 означает, что слово должно быть примерно на 82% похоже, чтобы исправиться.",
+    "outputWhitespaceTitle": "Пробелы в выводе",
+    "outputWhitespaceDescription": "Настройка нормализации начальных и конечных пробелов в финальном тексте транскрипции.",
+    "outputWhitespaceLeadingRemoveLabel": "Убирать начальный пробел, если провайдер его вернул",
+    "outputWhitespaceLeadingRemoveDescription": "Если вывод начинается с пробельного символа, удалить его.",
+    "outputWhitespaceLeadingAddLabel": "Добавлять начальный пробел, если провайдер его не вернул",
+    "outputWhitespaceLeadingAddDescription": "Если вывод начинается без пробельного символа, добавить один пробел.",
+    "outputWhitespaceTrailingRemoveLabel": "Убирать конечный пробел, если провайдер его вернул",
+    "outputWhitespaceTrailingRemoveDescription": "Если вывод заканчивается пробельным символом, удалить его.",
+    "outputWhitespaceTrailingAddLabel": "Добавлять конечный пробел, если провайдер его не вернул",
+    "outputWhitespaceTrailingAddDescription": "Если вывод заканчивается без пробельного символа, добавить один пробел.",
+    "decapitalizeAfterEditTitle": "Снижение регистра после ручной правки",
+    "decapitalizeAfterEditGroupDescription": "Независимая функция: отслеживает клавишу правки и может переводить в нижний регистр следующий подходящий фрагмент даже при отключенных правилах Text Replacement.",
+    "decapitalizeAfterEditDescription": "Пассивно отслеживает основную клавишу (по умолчанию Backspace) и при желании вторую дополнительную. После нажатия любой из них следующий подходящий фрагмент может начинаться с маленькой буквы, чтобы избежать нежелательной капитализации.",
+    "decapitalizeAfterEditEnableLabel": "Включить снижение регистра после клавиши правки",
+    "decapitalizeAfterEditEnableDescription": "Использует пассивный хук клавиатуры (без перехвата) для определения ручной правки и перевода в нижний регистр следующего подходящего фрагмента.",
+    "decapitalizeAfterEditKeyLabel": "Отслеживаемая клавиша",
+    "decapitalizeAfterEditKeyDescription": "Нажмите поле и затем любую клавишу или комбинацию. Мониторинг пассивный, и любая комбинация с этой клавишей тоже считается.",
+    "decapitalizeAfterEditComboHint": "Если выбрана Backspace, то Ctrl+Backspace тоже сработает.",
+    "decapitalizeAfterEditSecondaryKeyEnableLabel": "Включить вторую отслеживаемую клавишу (ИЛИ)",
+    "decapitalizeAfterEditSecondaryKeyEnableDescription": "По умолчанию выключено. Когда включено, нажатие основной или второй клавиши запускает мониторинг декапитализации.",
+    "decapitalizeAfterEditSecondaryKeyDescription": "Дополнительная вторая клавиша. Работает по логике ИЛИ вместе с основной.",
+    "decapitalizeAfterEditConflictWarningTitle": "Возможное пересечение с другими хоткеями:",
+    "decapitalizeAfterEditConflictWarningDescription": "Мониторинг декапитализации может также срабатывать при нажатии этих хоткеев.",
+    "decapitalizeAfterEditTimeoutLabel": "Таймаут триггера",
+    "decapitalizeAfterEditTimeoutDescription": "Сколько миллисекунд после нажатия отслеживаемой клавиши триггер остается активным.",
+    "decapitalizeAfterEditStandardPostMonitorLabel": "Окно мониторинга после стопа (обычный STT)",
+    "decapitalizeAfterEditStandardPostMonitorDescription": "После остановки обычной (не realtime) записи продолжать слушать отслеживаемые клавиши в течение этого времени. 0 отключает это дополнительное окно.",
+    "decapitalizeAfterEditCaptureButton": "Назначить клавишу",
+    "decapitalizeAfterEditCaptureButtonListening": "Нажмите клавиши...",
+    "decapitalizeAfterEditTellMeMoreTitle": "Подробнее: снижение регистра после ручной правки",
+    "decapitalizeAfterEditHowItWorksTitle": "Как это работает",
+    "decapitalizeAfterEditStandardModeTitle": "Обычный STT:",
+    "decapitalizeAfterEditStandardModeDesc": "после остановки записи в обычном STT AivoRelay может продолжать мониторинг в заданном окне после стопа. Если в это время нажать отслеживаемую клавишу, следующий подходящий вывод с заглавной буквы будет декапитализирован.",
+    "decapitalizeAfterEditRealtimeModeTitle": "Realtime API:",
+    "decapitalizeAfterEditRealtimeModeDesc": "во время live-ввода чанков следующий подходящий входящий chunk, начинающийся с заглавной буквы, сразу декапитализируется, после чего триггер сбрасывается.",
+    "decapitalizeAfterEditLanguageNote": "Если язык/письменность не различает верхний и нижний регистр, изменений не будет.",
+    "decapitalizeAfterEditExampleTitle": "Пример",
+    "decapitalizeAfterEditExample1": "Вы надиктовали: This is knight.",
+    "decapitalizeAfterEditExample2": "Удаляете последнее слово клавишей Backspace.",
+    "decapitalizeAfterEditExample3": "Диктуете снова: night.",
+    "decapitalizeAfterEditExample4": "Результат: This is night. (а не This is Night.)",
+    "sonioxRealtimeChunkTitle": "Чанки Soniox Realtime",
+    "sonioxRealtimeChunkDescription": "Управляет тем, как текст live-чанков Soniox корректируется перед вставкой. По умолчанию обе опции выключены.",
+    "sonioxRealtimeChunkFuzzyLabel": "Включить нечеткую коррекцию слов для live-чанков Soniox",
+    "sonioxRealtimeChunkFuzzyDescription": "Использует устойчивое к опечаткам сопоставление из Custom Words для каждого live-чанка. Если выключено, нечеткая коррекция пропускается, но обычные правила замены текста продолжают работать.",
+    "sonioxRealtimeChunkSafetyBufferLabel": "Сохранять safety-буфер для межчанкового сопоставления",
+    "sonioxRealtimeChunkSafetyBufferDescription": "Кратковременно хранит последние ~3 слова, чтобы нечеткая коррекция срабатывала на границах чанков. Этот буфер используется только когда нечеткая коррекция включена. Он задерживает вставку примерно на эти 3 слова, поэтому live-вывод может ощущаться немного медленнее (часто это почти незаметно).",
+    "sonioxRealtimeChunkBehaviorGuide": "Для максимально быстрого появления текста оставьте обе опции выключенными. Включайте обе только если нужна более точная межчанковая нечеткая коррекция."
+  },
+  "audioProcessing": {
+    "title": "Обработка аудио",
+    "description": "Управление обработкой и фильтрацией аудио во время транскрипции.",
+    "fillerFilter": "Удалять слова-паразиты",
+    "fillerFilterDescription": "Автоматически удалять «эм», «ну» и подобные слова-паразиты из транскрипции.",
+    "fillerHelpTitle": "Подробнее об удалении слов-паразитов",
+    "whatItDoes": "Что это делает",
+    "fillerExplanation": "Эта функция автоматически удаляет распространенные слова-паразиты и артефакты речи:",
+    "fillerWords": "Слова-паразиты:",
+    "hallucinations": "Галлюцинации:",
+    "stutters": "Заикания:",
+    "howItWorksTitle": "Как это работает (технически)",
+    "howItWorksIntro": "Фильтр применяет несколько регулярных выражений последовательно:",
+    "regexTagBlock": "Удаляет XML-теги (галлюцинации модели)",
+    "regexBrackets": "Удаляет содержимое в скобках: [AUDIO], (pause), {noise}",
+    "regexFillers": "Удаляет слова-паразиты с учётом границ слов",
+    "regexStutterPattern": "3+ повторения",
+    "regexStutters": "Сворачивает повторяющиеся 1-2 буквенные слова (I I I I → I)",
+    "languageWarningTitle": "⚠️ Языки кроме английского:",
+    "languageWarning": "Эта функция оптимизирована для английского языка. Если вы испытываете проблемы с другими языками (пропадающие слова, неправильная фильтрация), попробуйте отключить эту опцию.",
+    "noteTitle": "Примечание:",
+    "fillerNote": "Особенно полезно с ИИ-моделями вроде Parakeet, которые могут выдавать слова-паразиты или артефакты заикания.",
+    "zeroWidthFilter": "Удалять невидимые символы",
+    "zeroWidthFilterDescription": "Удалять невидимые Unicode-символы из ответов LLM (постобработка и AI Replace).",
+    "zeroWidthHelpTitle": "Подробнее об удалении невидимых символов",
+    "zeroWidthExplanation": "Некоторые LLM-провайдеры (особенно Qwen) вставляют невидимые Unicode-символы в свои ответы. Это символы нулевой ширины, которые вы не видите, но они могут вызвать проблемы при вставке текста в другие приложения.",
+    "zeroWidthWhatRemoved": "Удаляемые символы:",
+    "zeroWidthZWS": "Пробел нулевой ширины (U+200B)",
+    "zeroWidthZWNJ": "Разделитель нулевой ширины (U+200C)",
+    "zeroWidthZWJ": "Соединитель нулевой ширины (U+200D)",
+    "zeroWidthBOM": "Маркер порядка байтов / Неразрывный пробел нулевой ширины (U+FEFF)",
+    "zeroWidthIssues": "Эти невидимые символы могут вызвать неожиданное поведение: некорректный поиск по тексту, неправильную длину строк, проблемы с копированием и невидимые артефакты форматирования в документах.",
+    "zeroWidthNote": "Этот фильтр применяется ко всему выводу LLM — и постобработке, и AI Replace. Безопасно оставлять включённым для всех провайдеров.",
+    "vadThreshold": "Чувствительность голоса",
+    "moreSensitive": "Чувствительнее",
+    "lessSensitive": "Менее чувствительно",
+    "vadHelpTitle": "Подробнее о чувствительности",
+    "vadExplanation": "Обнаружение активности голоса (VAD)",
+    "vadDescription": "VAD определяет, когда вы говорите, а когда — тишина или шум.",
+    "lowThreshold": "Низкий (По умолчанию)",
+    "lowThresholdDesc": "Очень чувствительно — захватывает тихую речь, но может захватить шум.",
+    "midThreshold": "Средний",
+    "midThresholdDesc": "Сбалансированно — уменьшает шум, сохраняя речь.",
+    "highThreshold": "Высокий",
+    "highThresholdDesc": "Консервативно — только четкая речь. Уменьшает заикания.",
+    "tipTitle": "Совет:",
+    "vadTip": "Если возникают заикания («ч-ч-что»), увеличьте до 0.5-0.6."
+  },
+  "onboarding": {
+    "subtitle": "Для начала выберите модель транскрипции",
+    "recommended": "Рекомендуется",
+    "download": "Скачать",
+    "downloading": "Загрузка...",
+    "modelCard": {
+      "accuracy": "точность",
+      "speed": "скорость"
+    },
+    "customModelDescription": "User-provided model in local models folder",
+    "models": {
+      "small": {
+        "name": "Whisper Small",
+        "description": "Быстро и достаточно точно."
+      },
+      "medium": {
+        "name": "Whisper Medium",
+        "description": "Хорошая точность, средняя скорость."
+      },
+      "turbo": {
+        "name": "Whisper Turbo",
+        "description": "Сбалансированная точность и скорость."
+      },
+      "large": {
+        "name": "Whisper Large",
+        "description": "Хорошая точность, но медленная."
+      },
+      "parakeet-tdt-0.6b-v2": {
+        "name": "Parakeet V2",
+        "description": "Только английский. Лучшая модель для англоговорящих."
+      },
+      "parakeet-tdt-0.6b-v3": {
+        "name": "Parakeet V3",
+        "description": "Быстро и точно"
+      },
+      "moonshine-base": {
+        "name": "Moonshine Base",
+        "description": "Очень быстрый, только английский. Хорошо справляется с акцентами."
+      },
+      "moonshine-tiny-streaming-en": {
+        "name": "Moonshine V2 Tiny",
+        "description": "Сверхбыстрый, только английский"
+      },
+      "moonshine-small-streaming-en": {
+        "name": "Moonshine V2 Small",
+        "description": "Быстрый, только английский. Хороший баланс скорости и точности."
+      },
+      "moonshine-medium-streaming-en": {
+        "name": "Moonshine V2 Medium",
+        "description": "Только английский. Высокое качество."
+      },
+      "breeze-asr": {
+        "name": "Breeze ASR",
+        "description": "Оптимизирован для тайваньского мандаринского. Поддержка переключения языков."
+      },
+      "sense-voice-int8": {
+        "name": "SenseVoice",
+        "description": "Очень быстрый. Китайский, английский, японский, корейский, кантонский."
+      },
+      "gigaam-v3-e2e-ctc": {
+        "name": "GigaAM v3",
+        "description": "Распознавание русской речи. Быстро и точно."
+      }
+    },
+    "errors": {
+      "loadModels": "Не удалось загрузить доступные модели.",
+      "downloadModel": "Не удалось загрузить модель: {{error}}."
+    },
+    "welcome": {
+      "title": "Всё готово!",
+      "modelDownloading": "Модель загружается. Прогресс будет виден в нижней панели.",
+      "providerReady": "Провайдер настроен и готов к использованию.",
+      "shortcutDescription": "Удерживайте для записи, отпустите для транскрипции. Текст скопируется в буфер обмена.",
+      "settingsNote": "Приложение работает сразу. Множество настроек можно изучить в удобном темпе — профили, языки, горячие клавиши и многое другое.",
+      "getStarted": "Начать"
+    }
+  },
+  "modelSelector": {
+    "welcome": "Добро пожаловать в Handy!",
+    "downloadPrompt": "Загрузите модель ниже, чтобы начать транскрипцию.",
+    "availableModels": "Доступные модели",
+    "downloadModels": "Скачать модели",
+    "chooseModel": "Выберите модель",
+    "active": "Активный",
+    "download": "Скачать",
+    "downloadSize": "Размер загрузки",
+    "noModelsAvailable": "Нет доступных моделей",
+    "extracting": "Извлечение {{modelName}}...",
+    "extractingMultiple": "Извлечение моделей {{count}}...",
+    "extractingGeneric": "Извлечение...",
+    "downloading": "Загрузка {{percentage}} %",
+    "downloadingMultiple": "Загрузка моделей {{count}}...",
+    "modelReady": "Модель готова",
+    "loading": "Загрузка {{modelName}}...",
+    "loadingGeneric": "Загрузка...",
+    "modelError": "Ошибка модели",
+    "modelUnloaded": "Модель выгружена",
+    "noModelDownloadRequired": "Нет модели – требуется загрузка",
+    "deleteModel": "Удалить {{modelName}}",
+    "custom": "Custom",
+    "customModelsHelpTitle": "Custom Whisper Models",
+    "customModelsHelpDescription": "Place Whisper GGML .bin files into the app models folder. They are detected on startup and shown here as custom models.",
+    "customModelsHelpHint": "After adding files, restart AivoRelay to refresh the model list.",
+    "customModelsDetected": "Detected custom models: {{count}}"
+  },
+  "settings": {
+    "general": {
+      "title": "Общие",
+      "shortcut": {
+        "title": "Ярлыки Handy",
+        "description": "Настройте сочетания клавиш для запуска записи речи в текст",
+        "loading": "Загрузка ярлыков...",
+        "none": "Ярлыки не настроены",
+        "notFound": "Ярлык не найден",
+        "pressKeys": "Нажимайте клавиши...",
+        "bindings": {
+          "transcribe": {
+            "name": "Расшифровать",
+            "description": "Преобразует вашу речь в текст."
+          },
+          "cancel": {
+            "name": "Отмена",
+            "description": "Отменяет текущую запись."
+          }
+        },
+        "errors": {
+          "restore": "Не удалось восстановить исходный ярлык: {{error}}",
+          "set": "Не удалось установить ярлык: {{error}}",
+          "reset": "Не удалось сбросить ярлык до исходного значения: {{error}}"
+        }
+      },
+      "language": {
+        "title": "Язык",
+        "description": "Выберите язык для распознавания речи. «Авто» автоматически определит язык, а выбор конкретного языка может повысить точность определения этого языка.",
+        "descriptionUnsupported": "Модель Parakeet автоматически определяет язык. Ручной выбор не требуется.",
+        "searchPlaceholder": "Поиск языков...",
+        "noResults": "Языки не найдены",
+        "auto": "Авто",
+        "followOsInput": "По раскладке клавиатуры",
+        "followOsInputHint": "Определяется по завершении записи",
+        "followOsInputTooltip": "Язык определяется по текущей раскладке клавиатуры в момент начала транскрипции. Вы можете менять раскладку даже во время записи — будет использован язык, активный в момент остановки записи."
+      },
+      "pushToTalk": {
+        "label": "Нажми и говори",
+        "description": "Удерживайте, чтобы записать, отпустите, чтобы остановить"
+      }
+    },
+    "sound": {
+      "title": "Звук",
+      "microphone": {
+        "title": "Микрофон",
+        "description": "Выберите предпочитаемое микрофонное устройство",
+        "placeholder": "Выбрать микрофон...",
+        "loading": "Загрузка..."
+      },
+      "audioFeedback": {
+        "label": "Аудио обратная связь",
+        "description": "Воспроизведение звука при запуске и остановке записи"
+      },
+      "outputDevice": {
+        "title": "Устройство вывода",
+        "description": "Выберите предпочитаемое устройство вывода звука для звуков обратной связи",
+        "placeholder": "Выберите устройство вывода...",
+        "loading": "Загрузка..."
+      },
+      "volume": {
+        "title": "Объем",
+        "description": "Отрегулируйте громкость звуков звуковой обратной связи"
+      }
+    },
+    "advanced": {
+      "title": "Продвинутые",
+      "autoStop": {
+        "title": "Безопасность: Авто-остановка записи",
+        "description": "Автоматически останавливает слишком долгую запись. Важная функция безопасности, чтобы случайно не исчерпать бюджет облачного API, если вы забыли выключить микрофон.",
+        "timeoutTitle": "Остановить через",
+        "timeoutDescription": "Время в секундах до автоматической остановки активной записи.",
+        "seconds": "секунд",
+        "pasteTitle": "Вставить текст",
+        "pasteDescription": "Если выключено, транскрипция отменится без вставки текста."
+      },
+      "startHidden": {
+        "label": "Запускать скрыто",
+        "description": "Запускать в системный трей, не открывая окно."
+      },
+      "autostart": {
+        "label": "Запуск при запуске",
+        "description": "Автоматически запускать Handy при входе в систему."
+      },
+      "showTrayIcon": {
+        "label": "Показать значок в трее",
+        "description": "Отображать значок AivoRelay в системном трее."
+      },
+      "overlay": {
+        "title": "Позиция наложения",
+        "description": "Отображение наложения визуальной обратной связи во время записи и транскрипции. В Linux рекомендуется выбрать «Нет».",
+        "options": {
+          "none": "Нет",
+          "bottom": "Снизу",
+          "top": "Сверху"
+        },
+        "errorDuration": {
+          "title": "Длительность оверлея ошибки",
+          "description": "Сколько показывать оверлей ошибки до автоскрытия.",
+          "apply": "Применить",
+          "unitMs": "мс"
+        }
+      },
+      "pasteMethod": {
+        "title": "Метод вставки",
+        "description": "Выбрать способ вставки текста. Прямой: имитирует набор текста через системный ввод. Нет: пропуск вставки, обновление только истории/буфера обмена.",
+        "options": {
+          "clipboard": "Буфер обмена ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "Буфер обмена (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "Буфер обмена (Shift+Insert)",
+          "direct": "Прямой",
+          "none": "Нет"
+        }
+      },
+      "clipboardHandling": {
+        "title": "Обработка буфера обмена",
+        "description": "Функция «Не изменять буфер обмена» сохраняет текущее содержимое буфера обмена после транскрипции. Копировать в буфер обмена оставляет результат транскрипции в буфере обмена после вставки.",
+        "options": {
+          "dontModify": "Не изменять буфер обмена",
+          "copyToClipboard": "Копировать в буфер обмена"
+        }
+      },
+      "autoSubmit": {
+        "title": "Автоматическая отправка",
+        "description": "Автоматически отправляет выбранную комбинацию клавиш после вставки текста. Cmd+Enter применяется на macOS, а Windows/Linux используют Super+Enter.",
+        "options": {
+          "off": "Выкл.",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "translateToEnglish": {
+        "label": "Перевести на английский",
+        "description": "Автоматически переводить речь с других языков на английский во время транскрипции.",
+        "descriptionUnsupported": "Перевод не поддерживается моделью {{model}}."
+      },
+      "modelUnload": {
+        "title": "Выгрузить модель",
+        "description": "Автоматически освобождать память графического процессора/процессора, если модель не использовалась в течение указанного времени.",
+        "options": {
+          "never": "Никогда",
+          "immediately": "Немедленно",
+          "min2": "Через 2 минуты",
+          "min5": "Через 5 минут",
+          "min10": "Через 10 минут",
+          "min15": "Через 15 минут",
+          "hour1": "Через 1 час",
+          "sec5": "Через 5 секунд (отладка)"
+        }
+      },
+      "customWords": {
+        "title": "Пользовательские слова",
+        "description": "Добавить слова, которые часто неправильно слышатся или пишутся с ошибками во время транскрипции. Система автоматически исправит похожие по звучанию слова, чтобы они соответствовали вашему списку.",
+        "placeholder": "Добавить слово",
+        "add": "Добавлять",
+        "remove": "Удалить {{word}}",
+        "duplicate": "\"{{word}}\" уже существует"
+      },
+      "soniox": {
+        "reset": {
+          "title": "Быстрые действия Soniox",
+          "description": "Сбросить все параметры Soniox в этом разделе к рекомендуемым значениям.",
+          "button": "Сбросить настройки Soniox",
+          "success": "Настройки Soniox сброшены к значениям по умолчанию.",
+          "failed": "Не удалось сбросить настройки Soniox: {{error}}"
+        },
+        "tellMeMore": {
+          "title": "Подробнее: Soniox Real-time",
+          "headline": "Как real-time Soniox работает в AivoRelay.",
+          "liveFlow": "Когда включен Live-режим, звук с микрофона отправляется в Soniox по WebSocket. Soniox может отдавать черновые и финальные токены, но AivoRelay ориентирован на стабильный финальный вывод, чтобы текст не «мигал».",
+          "stopFlow": "При Stop AivoRelay останавливает локальный захват, запрашивает финализацию, коротко ждёт хвостовые токены и возвращается в idle.",
+          "realtimeBehavior": {
+            "title": "Поведение real-time по документации Soniox (в контексте AivoRelay)",
+            "tokenDraft": "Нефинальные токены (is_final=false) черновые и могут меняться; финальные (is_final=true) уже не изменятся.",
+            "tokenFinal": "Цель UX в AivoRelay: стабильный вставляемый текст во время речи и минимум потерь хвоста при Stop.",
+            "manualFinalize": "При Stop AivoRelay отправляет {\"type\":\"finalize\"}, чтобы Soniox финализировал накопленную речь перед закрытием сессии.",
+            "finMarker": "После ручной финализации Soniox может прислать маркер <fin>; это служебный сигнал, а не пользовательский текст.",
+            "keepalive": "Во время тишины нужны keepalive-сообщения, чтобы соединение не протухло (рекомендация Soniox: минимум раз в 20 секунд).",
+            "silenceRule": "Для баланса точности и задержки лучше финализировать после короткой тишины (~200 мс), а не слишком рано."
+          },
+          "userStory": {
+            "title": "User story в нашем приложении",
+            "item1": "Как пользователь, я нажимаю один шорткат, говорю естественно и вижу стабильный текст ещё во время речи.",
+            "item2": "Когда я нажимаю Stop, запись визуально завершается сразу, а AivoRelay в фоне добирает хвостовые финальные слова.",
+            "item3": "Я могу настроить баланс между скоростью и полнотой: быстрее stop или более аккуратная финализация конца фразы."
+          },
+          "matrix": {
+            "title": "Когда использовать / Компромисс / Рекомендуемое значение",
+            "whenToUseLabel": "Когда использовать:",
+            "tradeoffLabel": "Компромисс:",
+            "recommendedLabel": "Рекомендуемое значение:",
+            "items": {
+              "live": {
+                "title": "Live Real-time Streaming",
+                "whenToUse": "Нужен текст во время речи и минимальная задержка взаимодействия.",
+                "tradeoff": "Чувствительнее к качеству сети, чем async-режим.",
+                "recommended": "ON для моделей stt-rt; OFF только если сознательно нужен не-live сценарий."
+              },
+              "finalizeTimeout": {
+                "title": "Live Finalization Timeout",
+                "whenToUse": "После Stop иногда теряются последние слова.",
+                "tradeoff": "Большее значение чаще добирает хвост, но дольше завершает операцию.",
+                "recommended": "По умолчанию 500 мс для быстрого Stop. Увеличивайте, если часто режется хвост фразы; выше — только при нестабильной сети."
+              },
+              "instantStop": {
+                "title": "Instant Stop (локальная фича AivoRelay)",
+                "whenToUse": "Нужна максимально быстрая остановка и допустимы редкие обрезания хвоста.",
+                "tradeoff": "Поздние финальные чанки игнорируются, последние слова могут обрезаться.",
+                "recommended": "По умолчанию OFF; включать только для ультра-быстрого UX."
+              },
+              "languageHints": {
+                "title": "Language Hints",
+                "whenToUse": "Обычно говорите на известном языке(ах) и хотите меньше ложных определений.",
+                "tradeoff": "Неверные hints могут увести распознавание не в ту сторону.",
+                "recommended": "Начать с одного основного языка (например: en)."
+              },
+              "endpointDetection": {
+                "title": "Endpoint Detection",
+                "whenToUse": "Нужна автоматическая финализация фраз без ручного тайминга.",
+                "tradeoff": "Слишком агрессивные параметры могут иногда финализировать чуть раньше нужного.",
+                "recommended": "ON для большинства; max endpoint delay около 2000ms как базовый старт."
+              }
+            }
+          },
+          "parametersTitle": "Что означает каждый параметр:",
+          "parameters": {
+            "model": "Model: stt-rt-* для real-time стриминга, stt-async-* для async-пайплайна.",
+            "live": "Live Real-time Streaming: включает прямой WebSocket-путь для моделей stt-rt.",
+            "timeout": "Soniox Timeout: таймаут для не-live/legacy Soniox запросов.",
+            "finalizeTimeout": "Live Finalization Timeout: сколько миллисекунд ждать финальные токены после Stop перед принудительным закрытием сессии.",
+            "instantStop": "Instant Stop (фича AivoRelay): мгновенно завершает live-сессию по Stop и игнорирует поздние чанки; самый быстрый UX, но выше риск обрезать последние слова.",
+            "languageHints": "Language Hints: в поле нужно вводить коды через запятую (например: en, es). JSON в UI вводить не нужно; JSON в документации показывает только API-формат.",
+            "profileLanguageHintOnly": "Использовать язык текущего профиля как hint: игнорирует ручной список Language Hints и отправляет ровно один hint из активного профиля (или глобального языка, если профиль не активен).",
+            "strict": "Strict Language Restriction: максимально ограничивает вывод языками из hints.",
+            "endpoint": "Endpoint Detection: семантическое определение конца фразы в Soniox.",
+            "keepalive": "Keepalive Interval: период keepalive во время тишины для удержания WebSocket (рекомендуемо 5-10s, нежелательно простаивать >20s).",
+            "languageIdentification": "Language Identification: добавляет метаданные обнаруженного языка по токенам.",
+            "speakerDiarization": "Speaker Diarization: добавляет метки спикеров в метаданные токенов."
+          },
+          "tip": "Рекомендуемый старт: stt-rt-v4, Live = ON, Endpoint Detection = ON, Keepalive = 10s, Finalization Timeout = 500ms (увеличивать только при необходимости)."
+        },
+        "model": {
+          "title": "Модель Soniox",
+          "description": "Идентификатор модели, который AivoRelay отправляет в Soniox при каждом запросе. В AivoRelay модели stt-rt-* при Live=ON используют live WebSocket-путь с появлением текста во время речи; stt-async-* (или Live=OFF) используют не-live путь, где итог появляется после обработки. Если поведение кажется неожиданным, сначала проверьте семейство модели и переключатель Live.",
+          "placeholder": "stt-rt-v4"
+        },
+        "timeout": {
+          "title": "Таймаут Soniox (секунды)",
+          "description": "Общий таймаут для non-live Soniox запросов и async-операций с файлами (10-300 секунд). В UX AivoRelay большее значение снижает риск ложных таймаутов на медленной сети, но при реальной ошибке ждать придётся дольше. Область действия: этот параметр не управляет таймингом активной Live-сессии."
+        },
+        "live": {
+          "title": "Live real-time стриминг",
+          "description": "При включении и выборе stt-rt модели AivoRelay передаёт звук напрямую в Soniox по WebSocket, а подтверждённый текст появляется во время речи. Это даёт максимально быстрый интерактивный опыт, но сильнее зависит от стабильности соединения.",
+          "realtimeOnly": "Live-стриминг доступен только для real-time моделей Soniox (stt-rt-*)."
+        },
+        "languageHints": {
+          "title": "Language hints",
+          "description": "В это поле вводите коды языков через запятую (например: en, es или en, es, ru). Не вводите JSON в это поле. Эквивалент API для двух языков: { \"language_hints\": [\"en\", \"es\"] }. Soniox будет склоняться к этим языкам, что обычно улучшает точность и уменьшает случайные переключения на другой язык. Область действия: применяется в Live-режиме и как значения по умолчанию для Transcribe File (Soniox); в non-live shortcut fallback этот список сейчас не используется напрямую, там hint выводится из текущего языка профиля/глобального языка.",
+          "placeholder": "en, es, ru",
+          "supportedLanguagesLink": "Поддерживаемые языки"
+        },
+        "profileLanguageHintOnly": {
+          "title": "Использовать язык текущего профиля как hint",
+          "description": "Если включено, AivoRelay игнорирует список Language Hints и отправляет ровно один hint из языка активного профиля (или глобального языка, если профиль не активен). Это синхронизирует языковой bias Soniox с профилем и исключает устаревшие ручные hints. Область действия: поведение Live-режима; параметр не перенастраивает Soniox async file options и non-live shortcut fallback."
+        },
+        "languageHintsStrict": {
+          "title": "Строгое ограничение языка",
+          "description": "Рекомендуемое использование: по возможности указывайте один язык. Этот режим работает максимально надёжно, когда задан только один язык. Пример: { \"language_hints\": [\"en\"], \"language_hints_strict\": true }. Если указать несколько языков, устойчивость падает: при неоднозначной идентификации (сильный акцент, акустически похожие языки) точность может ухудшиться. Пример: { \"language_hints\": [\"en\", \"es\"], \"language_hints_strict\": true }. В сложных случаях модель всё равно может выбрать неверный язык/скрипт, поэтому для критичной точности рекомендуется single-language strict. Область действия: сейчас только Live-режим; флаг не отправляется в non-live shortcut fallback и Soniox async file запросы."
+        },
+        "endpointDetection": {
+          "title": "Endpoint detection",
+          "description": "Разрешает Soniox автоматически определять конец фразы и финализировать токены (маркер <end>). В AivoRelay это делает поведение «живее»: итоговые слова стабилизируются быстрее на паузах. Область действия: в основном Live-тюнинг; в текущем non-live shortcut fallback этот флаг принудительно включён внутри кода, а Soniox async file API такого переключателя не предоставляет."
+        },
+        "maxEndpointDelay": {
+          "title": "Макс. задержка endpoint (мс)",
+          "description": "Верхняя граница задержки после окончания речи (500-3000, по умолчанию 2000). Меньше — быстрее реакция в AivoRelay, больше — осторожнее финализация и потенциально выше стабильность на сложной речи. Область действия: только Live-режим; не применяется в non-live shortcut fallback и Soniox async file transcription."
+        },
+        "keepalive": {
+          "title": "Интервал keepalive (сек)",
+          "description": "Как часто отправлять keepalive при тишине (5-20 секунд), чтобы WebSocket-сессия не закрывалась. Рекомендация Soniox: если аудио не отправляется, keepalive должен приходить минимум раз в 20 секунд. В AivoRelay это снижает переподключения между фразами и делает live-поток стабильнее. Область действия: только Live WebSocket-сессии."
+        },
+        "finalizeTimeout": {
+          "title": "Таймаут финализации live (мс)",
+          "description": "После Stop в Soniox live AivoRelay ждёт финальные хвостовые токены заданное время, затем принудительно закрывает сессию и переходит в idle (100-20000 мс). По умолчанию 500 мс. Большее значение чаще «долавливает» конец фразы, меньшее — ускоряет остановку, но чаще режет хвост. Область действия: только Live-режим."
+        },
+        "instantStop": {
+          "title": "Мгновенный Stop (локальная фича)",
+          "description": "Локальная фича AivoRelay: по Stop сразу завершает live-сессию Soniox и не принимает поздние чанки. UX становится максимально быстрым, но вероятность обрезания последних слов заметно выше. Область действия: только Live-режим."
+        },
+        "languageIdentification": {
+          "title": "Определение языка",
+          "description": "Просит Soniox добавлять метаданные обнаруженного языка по токенам. В AivoRelay это в первую очередь полезно для анализа и отладки; обычная вставка текста по-прежнему остаётся «чистым» текстом. Область действия: флаг отправляется в Live-режиме и Soniox async file jobs; в non-live shortcut fallback WS-пути сейчас не отправляется."
+        },
+        "speakerDiarization": {
+          "title": "Диаризация спикеров",
+          "description": "Просит Soniox добавлять метки спикеров в метаданные токенов. Для AivoRelay это полезно в multi-speaker сценариях и разборе сессий; базовый UX ввода текста обычно не меняется. Область действия: флаг отправляется в Live-режиме и Soniox async file jobs; в non-live shortcut fallback WS-пути сейчас не отправляется."
+        },
+        "apiKey": {
+          "title": "API-ключ Soniox",
+          "description": "Безопасно хранится в диспетчере учётных данных Windows.",
+          "placeholder": "Введите ключ."
+        }
+      }
+    },
+    "postProcessing": {
+      "title": "Постобработка",
+      "disabledNotice": "Постобработка в настоящее время отключена. Включите его в настройках отладки для настройки.",
+      "api": {
+        "title": "API (совместимый с OpenAI)",
+        "provider": {
+          "title": "Поставщик",
+          "description": "Выберите поставщика, совместимого с OpenAI."
+        },
+        "appleIntelligence": {
+          "title": "Apple Интеллект",
+          "description": "Полностью работает на устройстве. Никакой ключ API или доступ к сети не требуется.",
+          "requirements": "Требуется Apple Silicon Mac под управлением macOS Tahoe (26.0) или более поздней версии. Apple Intelligence должен быть включен в настройках системы.",
+          "unavailable": "Apple Intelligence недоступен на этом устройстве. Требуется Apple Silicon Mac под управлением macOS Tahoe (26.0) или более поздней версии с включенным Apple Intelligence в настройках системы."
+        },
+        "baseUrl": {
+          "title": "Базовый URL",
+          "description": "Базовый URL-адрес API для выбранного провайдера. Редактировать можно только настраиваемого поставщика.",
+          "placeholder": "https://api.openai.com/v1"
+        },
+        "apiKey": {
+          "title": "API-ключ",
+          "description": "API-ключ для выбранного провайдера.",
+          "placeholder": "sk-..."
+        },
+        "model": {
+          "title": "Модель",
+          "descriptionApple": "Укажите дополнительный числовой лимит токенов или сохраните настройки по умолчанию, установленные на устройстве.",
+          "descriptionCustom": "Укажите идентификатор модели, ожидаемый вашей пользовательской конечной точкой.",
+          "descriptionDefault": "Выберите модель, предоставляемую выбранным поставщиком.",
+          "placeholderApple": "Apple Интеллект",
+          "placeholderWithOptions": "Найдите или выберите модель",
+          "placeholderNoOptions": "Введите название модели",
+          "refreshModels": "Обновить модели"
+        }
+      },
+      "prompts": {
+        "title": "Подсказки постобработки",
+        "selectedPrompt": {
+          "title": "Выбранная подсказка",
+          "description": "Используется только для постобработки транскрипций (не для AI Replace). После распознавания ${output} заменяется исходной транскрипцией и отправляется выбранной LLM; её ответ будет вставлен/отправлен (если ответ не получен — используется исходная транскрипция)."
+        },
+        "noPrompts": "Нет доступных подсказок",
+        "selectPrompt": "Выберите подсказку",
+        "createNew": "Создать новую подсказку",
+        "promptLabel": "Подскажите этикетку",
+        "promptLabelPlaceholder": "Введите имя подсказки",
+        "promptInstructions": "Оперативная инструкция",
+        "promptInstructionsPlaceholder": "Напишите инструкции для запуска после транскрипции. Пример. Улучшите грамматику и ясность следующего текста: ${output}",
+        "promptTip": "Совет. Используйте <code>${output}</code>, чтобы вставить расшифрованный текст в приглашение.",
+        "updatePrompt": "Обновить запрос",
+        "deletePrompt": "Удалить подсказку",
+        "createPrompt": "Создать подсказку",
+        "cancel": "Отмена",
+        "selectToEdit": "Выберите приглашение выше, чтобы просмотреть и изменить его сведения.",
+        "createFirst": "Нажмите «Создать новое приглашение» выше, чтобы создать первое приглашение для постобработки."
+      }
+    },
+    "aiReplace": {
+      "help": {
+        "title": "Об AI Replace",
+        "description": "Выделите текст, произнесите инструкцию и дайте LLM преобразовать текст. Если текст не выделен, будет сгенерирован новый контент по инструкции.",
+        "step1": "Редактируйте, переформулируйте или переводите текст в любом приложении естественным языком.",
+        "step2": "Нажмите хоткей и произнесите инструкцию (например: \"переведи на французский\").",
+        "step3": "AI заменит выделенный текст преобразованным результатом.",
+        "configRequiredTitle": "Требуется настройка",
+        "configRequiredBody": "Для этой функции нужно активное LLM API-подключение. Локальные speech-модели выполняют только распознавание речи. Настройте API-ключ в разделе API Configuration внизу этой страницы.",
+        "proTipTitle": "Совет: генерация нового текста",
+        "proTipBody": "Если текст не выделен, можно попросить AI написать новый текст с нуля."
+      },
+      "shortcuts": {
+        "title": "Сочетание клавиш"
+      },
+      "api": {
+        "title": "AI Replace (выделение текста)",
+        "description": "Настройка LLM для AI Replace. Можно использовать отдельные параметры или те же, что в постобработке.",
+        "sameAsPostProcessing": "Использовать те же настройки, что и у постобработки транскрипции",
+        "sameAsPostProcessingOption": "Как в постобработке",
+        "differentSettings": "Использовать отдельные настройки для AI Replace",
+        "usingPostProcessingModel": "Используется модель постобработки: {{model}}"
+      },
+      "noSelection": {
+        "title": "Режим без выделения",
+        "description": "Когда текст не выделен, AI может сгенерировать новый текст по голосовой инструкции.",
+        "allowToggle": {
+          "label": "Разрешить без выделения",
+          "description": "Генерировать новый текст только по голосу, без предварительного выделения."
+        },
+        "systemPrompt": {
+          "title": "System Prompt (без выделения)",
+          "description": "System prompt, используемый при генерации текста с нуля.",
+          "variables": "Доступные переменные: ${instruction} (ваш голос), ${current_app}, ${language}, ${profile_name}, ${time_local}, ${date_iso}, ${short_prev_transcript}"
+        },
+        "userPrompt": {
+          "title": "User Prompt (без выделения)",
+          "description": "Тело сообщения, отправляемого в AI, когда текст не выделен."
+        }
+      },
+      "quickTap": {
+        "title": "Режим Quick Tap",
+        "description": "Когда вы нажимаете хоткей без речи.",
+        "allowQuickTap": {
+          "label": "Разрешить Quick Tap",
+          "description": "Разрешает отправку без речи. Быстро нажмите хоткей и ничего не говорите, чтобы автоматически улучшить/исправить выделенный текст."
+        },
+        "systemPrompt": {
+          "title": "System Prompt (Quick Tap)",
+          "description": "System prompt, используемый при быстром нажатии без речи (например: \"Исправь грамматику\")."
+        },
+        "userPrompt": {
+          "title": "User Prompt (Quick Tap)",
+          "description": "Тело сообщения, отправляемого в AI в режиме quick-tap."
+        },
+        "threshold": {
+          "title": "Порог Quick Tap",
+          "description": "Максимальная длительность, чтобы нажатие считалось Quick Tap.",
+          "suffix": "мс"
+        }
+      },
+      "promptHelp": {
+        "toggleLabel": "Переменные и примеры",
+        "exampleLabel": "Пример шаблона:",
+        "modeNotes": {
+          "noSelection": "Режим без выделения: AI генерирует только по ${instruction}; ${output}/${selection} пустые.",
+          "quickTap": "Режим quick-tap: ${instruction} всегда пустая.",
+          "withSelection": "Режим с выделением: используйте и ${instruction}, и ${output}/${selection}."
+        },
+        "variables": {
+          "instruction": "Ваши произнесенные слова (распознанная речь)",
+          "output": "Выделенный текст (пусто, если ничего не выделено)",
+          "selection": "То же, что ${output}",
+          "currentApp": "Заголовок активного окна (например, Notepad, VS Code)",
+          "language": "Код языка транскрипции (например, en, fr, de)",
+          "profileName": "Имя активного профиля транскрипции",
+          "timeLocal": "Локальные дата/время (например: среда, 19 фев 2026, 15:45)",
+          "dateIso": "Дата ISO 8601 (например: 2026-02-19T15:45:00+05:00)",
+          "shortPrevTranscript": "Последняя предыдущая транскрипция в том же приложении"
+        },
+        "examples": {
+          "noSelection": "INSTRUCTION:\n${instruction}",
+          "quickTap": "TEXT:\n${output}",
+          "withSelection": "INSTRUCTION:\n${instruction}\n\nTEXT:\n${output}"
+        },
+        "tooltips": {
+          "systemPrompt": {
+            "noSelection": "Отправляется первым как system message. Используйте для стабильных правил: тон, формат вывода и жесткие ограничения. Режим без выделения: задает логику чистой генерации текста.",
+            "quickTap": "Отправляется первым как system message. Используйте для стабильных правил: тон, формат вывода и жесткие ограничения. Режим quick-tap: управляет переписыванием, когда голосовой инструкции нет.",
+            "withSelection": "Отправляется первым как system message. Используйте для стабильных правил: тон, формат вывода и жесткие ограничения. Режим с выделением: определяет, как преобразуется выделенный текст."
+          },
+          "userPrompt": {
+            "noSelection": "Отправляется вторым как user message после подстановки переменных. Это динамический шаблон запроса. Режим без выделения: обычно используется ${instruction}; ${output}/${selection} пустые.",
+            "quickTap": "Отправляется вторым как user message после подстановки переменных. Это динамический шаблон запроса. Режим quick-tap: ${instruction} пустая, поэтому опирайтесь на ${output}/${selection}.",
+            "withSelection": "Отправляется вторым как user message после подстановки переменных. Это динамический шаблон запроса. Режим с выделением: объединяйте ${instruction} (что сделать) и ${output}/${selection} (что редактировать)."
+          }
+        }
+      },
+      "withSelection": {
+        "title": "Режим с выделением",
+        "description": "Настройка того, как AI обрабатывает выделенный текст с голосовой инструкцией.",
+        "systemPrompt": {
+          "title": "System Prompt",
+          "description": "System prompt, который направляет AI к результату, готовому к вставке."
+        },
+        "userPrompt": {
+          "title": "Шаблон User Prompt",
+          "description": "Как голос + выделенный текст отправляются в AI. Измените для настройки формата."
+        },
+        "variables": "Доступные переменные: ${instruction} (ваш голос), ${output} (выделенный текст)",
+        "maxChars": {
+          "title": "Максимум символов",
+          "description": "Ограничение размера выделения, чтобы избежать высоких затрат API. Если превышено, обработка пропускается.",
+          "suffix": "символов"
+        },
+        "restoreOnError": {
+          "label": "Пытаться восстановить при ошибке",
+          "description": "Best-effort: если AI Replace завершился ошибкой или был отменен после вырезания выделения, попытаться вставить исходный текст обратно."
+        }
+      }
+    },
+    "history": {
+      "title": "История",
+      "openFolder": "Открыть папку с записями",
+      "loading": "Загрузка истории...",
+      "empty": "Транскрипций пока нет. Начните запись, чтобы создать свою историю!",
+      "copyToClipboard": "Скопировать транскрипцию в буфер обмена",
+      "save": "Сохранить транскрипцию",
+      "unsave": "Удалить из сохраненных",
+      "delete": "Удалить запись",
+      "deleteError": "Не удалось удалить запись. Пожалуйста, попробуйте еще раз."
+    },
+    "debug": {
+      "title": "Отлаживать",
+      "logDirectory": {
+        "title": "Каталог журналов",
+        "description": "Место хранения файлов журналов"
+      },
+      "settingsDirectoryTitle": "Папка с настройками",
+      "settingsDirectoryDescription": "Ваши настройки хранятся в этой папке в файле settings_store.json. Вы можете скопировать его, чтобы перенести настройки на новый компьютер.",
+      "logLevel": {
+        "title": "Уровень журнала",
+        "description": "Установите уровень детализации журнала"
+      },
+      "updateChecks": {
+        "label": "Проверьте наличие обновлений",
+        "description": "Автоматически проверять наличие новых версий Handy"
+      },
+      "soundTheme": {
+        "label": "Звуковая тема",
+        "description": "Выберите звуковую тему для начала и остановки записи обратной связи."
+      },
+      "wordCorrectionThreshold": {
+        "title": "Порог исправления слов",
+        "description": "Чувствительность к пользовательским исправлениям слов"
+      },
+      "historyLimit": {
+        "title": "Предел истории",
+        "description": "Максимальное количество записей истории, которые можно сохранить",
+        "entries": "записи"
+      },
+      "recordingRetention": {
+        "title": "Автоматическое удаление записей",
+        "description": "Автоматически удаляйте старые записи для экономии места",
+        "never": "Никогда",
+        "preserveLimit": "Сохраняйте последнюю версию {{count}}",
+        "days3": "Через 3 дня",
+        "weeks2": "Через 2 недели",
+        "months3": "Через 3 месяца",
+        "placeholder": "Выберите срок хранения..."
+      },
+      "alwaysOnMicrophone": {
+        "label": "Всегда включенный микрофон",
+        "description": "Держите микрофон активным для более быстрого ответа"
+      },
+      "clamshellMicrophone": {
+        "title": "Раскладной микрофон",
+        "description": "Микрофон для использования при закрытой крышке ноутбука"
+      },
+      "postProcessingToggle": {
+        "label": "Постобработка",
+        "description": "Включить уточнение текста с помощью искусственного интеллекта после транскрипции"
+      },
+      "muteWhileRecording": {
+        "label": "Отключить звук во время записи",
+        "description": "Отключение звука системы во время записи"
+      },
+      "appendTrailingSpace": {
+        "label": "[Legacy] Добавить конечный пробел",
+        "description": "[Legacy] Устаревшая debug-опция, больше не используется."
+      },
+      "filterSilence": {
+        "label": "Фильтровать тишину",
+        "description": "Использовать обнаружение голосовой активности для удаления тишины из записей перед транскрибацией. Попробуйте отключить, если возникают проблемы, например, удаление частей речи. Отключение может привести к более частым \"галлюцинациям\" в выводе."
+      },
+      "paths": {
+        "appData": "Данные приложения:",
+        "models": "Модели:",
+        "settings": "Настройки:"
+      },
+      "shortcutEngine": {
+        "title": "Движок горячих клавиш",
+        "description": "Выберите метод обнаружения горячих клавиш. rdev поддерживает все клавиши, но использует больше CPU. Tauri быстрее, но имеет ограниченную поддержку клавиш.",
+        "options": {
+          "rdev": "rdev (Все клавиши)",
+          "tauri": "Tauri (Высокая производительность)"
+        },
+        "activeEngine": "Сейчас активен",
+        "restartRequired": {
+          "title": "Требуется перезапуск",
+          "description": "Новый движок будет активен после перезапуска AivoRelay.",
+          "button": "Перезапустить"
+        },
+        "rdevInfo": {
+          "title": "Движок rdev",
+          "description": "Поддерживает все клавиши, включая Caps Lock, Num Lock и сочетания только из модификаторов. Обрабатывает каждое нажатие, что может потреблять немного больше CPU.",
+          "warning": "⚠️ rdev использует низкоуровневые хуки клавиатуры, которые могут быть заблокированы антивирусом или античитами в играх. При проблемах переключитесь на движок Tauri."
+        },
+        "tauriInfo": {
+          "title": "Движок Tauri",
+          "description": "Высокопроизводительный режим с использованием нативных горячих клавиш ОС. Не поддерживает Caps Lock, Num Lock, Scroll Lock, Pause и сочетания только из модификаторов (например, Ctrl+Alt без другой клавиши)."
+        },
+        "incompatibleWarning": {
+          "title": "Несовместимые горячие клавиши будут отключены",
+          "description": "Следующие горячие клавиши не поддерживаются движком Tauri и будут отключены после перезапуска:"
+        },
+        "confirmRestart": {
+          "title": "Некоторые горячие клавиши будут отключены",
+          "description": "Движок Tauri не поддерживает некоторые горячие клавиши. Они перестанут работать после перезапуска.",
+          "incompatibleList": "Следующие горячие клавиши будут отключены:",
+          "cancel": "Отмена",
+          "confirm": "Всё равно перезапустить"
+        },
+        "error": "Не удалось изменить движок горячих клавиш"
+      }
+    },
+    "about": {
+      "title": "О программе",
+      "version": {
+        "title": "Версия",
+        "description": "Текущая версия Handy"
+      },
+      "appDataDirectory": {
+        "title": "Каталог данных приложения",
+        "description": "Место, где Handy хранит свои данные"
+      },
+      "sourceCode": {
+        "title": "Исходный код",
+        "description": "Просмотреть исходный код и внести свой вклад",
+        "button": "Посмотреть на GitHub"
+      },
+      "supportDevelopment": {
+        "title": "Поддержка развития",
+        "description": "Помогите нам продолжить создание Handy",
+        "button": "Пожертвовать"
+      },
+      "acknowledgments": {
+        "title": "Благодарности",
+        "whisper": {
+          "title": "Whisper.cpp",
+          "description": "Высокопроизводительный вывод модели автоматического распознавания речи OpenAI Whisper",
+          "details": "Handy использует Whisper.cpp для быстрой локальной обработки речи в текст. Спасибо великолепной работе Георгия Герганова и его участников."
+        },
+        "vulkan": {
+          "title": "Vulkan Loader",
+          "description": "Ускорение GPU для локальных моделей распознавания речи",
+          "details": "AivoRelay включает Vulkan Loader (vulkan-1.dll) для ускоренного вывода на GPU. Лицензия Apache 2.0, The Khronos Group."
+        }
+      }
+    }
+  },
+  "footer": {
+    "downloadingModel": "Загрузка {{model}}...",
+    "checkingUpdates": "Проверяем наличие обновлений...",
+    "updateAvailable": "Доступно обновление: {{version}}",
+    "updateAvailableShort": "Доступно обновление",
+    "upToDate": "Не требует обновлений",
+    "downloadUpdate": "Скачать обновление",
+    "restart": "Перезапуск",
+    "updateCheckingDisabled": "Проверка обновлений отключена",
+    "downloading": "Загрузка... {{progress}} %",
+    "installing": "Установка...",
+    "preparing": "Подготовка...",
+    "checkForUpdates": "Проверьте наличие обновлений"
+  },
+  "common": {
+    "loading": "Загрузка...",
+    "save": "Сохранять",
+    "cancel": "Отмена",
+    "reset": "Перезагрузить",
+    "add": "Добавлять",
+    "remove": "Удалять",
+    "delete": "Удалить",
+    "edit": "Редактировать",
+    "create": "Создавать",
+    "update": "Обновлять",
+    "close": "Закрывать",
+    "open": "Открыть",
+    "default": "По умолчанию",
+    "enabled": "Включено",
+    "disabled": "Неполноценный",
+    "on": "На",
+    "off": "Выключенный",
+    "yes": "Да",
+    "no": "Нет",
+    "noOptionsFound": "Вариантов не найдено"
+  },
+  "accessibility": {
+    "permissionsRequired": "Требуются разрешения на доступ",
+    "permissionsDescription": "Handy необходимы разрешения на доступ для ввода расшифрованного текста.",
+    "openSettings": "Открыть настройки системы",
+    "dismiss": "Увольнять"
+  },
+  "errors": {
+    "loadDirectory": "Ошибка загрузки каталога: {{error}}."
+  },
+  "appLanguage": {
+    "title": "Язык приложения",
+    "description": "Изменить языка интерфейса Handy"
+  },
+  "overlay": {
+    "transcribing": "Расшифровка...",
+    "finalizing": "Финализация...",
+    "decapitalizationIndicator": "Декапитализация",
+    "errors": {
+      "auth": {
+        "title": "Проверьте API key",
+        "hint": "Откройте настройки и проверьте API key для этого провайдера."
+      },
+      "rateLimited": {
+        "title": "Лимит запросов",
+        "hint": "Подождите немного и попробуйте снова."
+      },
+      "billing": {
+        "title": "Нужна оплата",
+        "hint": "Проверьте баланс, квоту или подписку у провайдера."
+      },
+      "badRequest": {
+        "title": "Запрос отклонён",
+        "hint": "Проверьте модель, URL сервера или настройки провайдера."
+      },
+      "tlsCertificate": {
+        "title": "Ошибка сертификата",
+        "hint": "Проверьте HTTPS-сертификат или используйте доверенный URL сервера."
+      },
+      "tlsHandshake": {
+        "connectTitle": "Не удалось установить защищённое соединение",
+        "connectHint": "Проверьте URL сервера, прокси, VPN или TLS-настройки.",
+        "title": "Связь потеряна",
+        "hint": "Live-сессия остановилась. Проверьте интернет и начните запись заново."
+      },
+      "timeout": {
+        "connectTitle": "Сервер отвечает слишком долго",
+        "connectHint": "Проверьте интернет или URL сервера и попробуйте снова.",
+        "title": "Истекло время ожидания",
+        "hint": "Попробуйте снова при более стабильном соединении."
+      },
+      "network": {
+        "connectTitle": "Сервер недоступен",
+        "title": "Связь потеряна",
+        "hint": "Проверьте интернет, VPN или URL сервера и попробуйте снова.",
+        "streamHint": "Live-сессия остановилась. Проверьте интернет и начните запись заново."
+      },
+      "server": {
+        "title": "Ошибка сервера",
+        "hint": "Провайдер сейчас недоступен. Попробуйте позже."
+      },
+      "parse": {
+        "title": "Некорректный ответ сервера",
+        "hint": "Попробуйте снова или проверьте совместимость настроек провайдера."
+      },
+      "extensionOffline": {
+        "title": "Расширение не в сети",
+        "hint": "Переподключите браузерное расширение и попробуйте снова."
+      },
+      "microphone": {
+        "title": "Микрофон недоступен",
+        "hint": "Проверьте доступ к микрофону, выбранное устройство и другие приложения."
+      },
+      "unknown": {
+        "title": "Транскрипция не удалась",
+        "hint": "Попробуйте снова. Если ошибка повторяется, проверьте логи."
+      }
+    }
+  }
+}

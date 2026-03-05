@@ -1,0 +1,469 @@
+import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
+import React, { useEffect, useRef, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import {
+  MicrophoneIcon,
+  TranscriptionIcon,
+  CancelIcon,
+  SendingIcon,
+  ThinkingIcon,
+} from "../components/icons";
+import "./RecordingOverlay.css";
+import { commands } from "@/bindings";
+import { syncLanguageFromSettings } from "@/i18n";
+import {
+  ExtendedOverlayState,
+  fallbackCodeFromCategory,
+  isExtendedPayload,
+} from "./plus_overlay_states";
+import type {
+  OverlayErrorCategory,
+  OverlayErrorEnvelope,
+  OverlayErrorPhase,
+} from "./plus_overlay_states";
+
+const COMPACT_ERROR_CODE_MAP: Record<string, string> = {
+  E_AUTH: "AUTH",
+  E_BADREQ: "BAD_REQ",
+  E_BILL: "BILLING",
+  E_RATE: "RATE",
+  E_TIMEOUT: "TIMEOUT",
+  E_NET: "NET",
+  E_SERVER: "SERVER",
+  E_PARSE: "PARSE",
+  E_EXT: "EXT",
+  E_MIC: "MIC",
+  E_UNKNOWN: "UNKNOWN",
+};
+
+function compactOverlayErrorCode(rawCode: string): string {
+  const normalized = rawCode.toUpperCase().replace(/\s+/g, " ").trim();
+  const statusMatch = normalized.match(/\b([1-5]\d{2})\b/);
+  if (statusMatch) {
+    return statusMatch[1];
+  }
+
+  const lastToken = normalized.split(" ").pop() ?? normalized;
+  if (COMPACT_ERROR_CODE_MAP[lastToken]) {
+    return COMPACT_ERROR_CODE_MAP[lastToken];
+  }
+  if (lastToken.length <= 8) {
+    return lastToken;
+  }
+  return lastToken.slice(0, 8);
+}
+
+type OverlayErrorCopy = {
+  title: string;
+  hint: string;
+};
+
+function getOverlayErrorCopy(
+  t: TFunction,
+  category?: OverlayErrorCategory,
+  envelope?: OverlayErrorEnvelope,
+): OverlayErrorCopy {
+  const phase: OverlayErrorPhase = envelope?.phase ?? "unknown";
+
+  switch (category) {
+    case "Auth":
+      return {
+        title: t("overlay.errors.auth.title", "Check API key"),
+        hint: t(
+          "overlay.errors.auth.hint",
+          "Open Settings and verify the API key for this provider.",
+        ),
+      };
+    case "RateLimited":
+      return {
+        title: t("overlay.errors.rateLimited.title", "Rate limit reached"),
+        hint: t(
+          "overlay.errors.rateLimited.hint",
+          "Wait a moment and try again.",
+        ),
+      };
+    case "Billing":
+      return {
+        title: t("overlay.errors.billing.title", "Billing required"),
+        hint: t(
+          "overlay.errors.billing.hint",
+          "Check provider balance, quota, or subscription.",
+        ),
+      };
+    case "BadRequest":
+      return {
+        title: t("overlay.errors.badRequest.title", "Request rejected"),
+        hint: t(
+          "overlay.errors.badRequest.hint",
+          "Check model, server URL, or provider settings.",
+        ),
+      };
+    case "TlsCertificate":
+      return {
+        title: t("overlay.errors.tlsCertificate.title", "Certificate error"),
+        hint: t(
+          "overlay.errors.tlsCertificate.hint",
+          "Check the HTTPS certificate or use a trusted server URL.",
+        ),
+      };
+    case "TlsHandshake":
+      return {
+        title:
+          phase === "connect"
+            ? t("overlay.errors.tlsHandshake.connectTitle", "Secure connection failed")
+            : t("overlay.errors.tlsHandshake.title", "Connection lost"),
+        hint:
+          phase === "connect"
+            ? t(
+                "overlay.errors.tlsHandshake.connectHint",
+                "Check server URL, proxy, VPN, or TLS settings.",
+              )
+            : t(
+                "overlay.errors.tlsHandshake.hint",
+                "The live session stopped. Check internet and start again.",
+              ),
+      };
+    case "Timeout":
+      return {
+        title:
+          phase === "connect"
+            ? t("overlay.errors.timeout.connectTitle", "Server took too long")
+            : t("overlay.errors.timeout.title", "Request timed out"),
+        hint:
+          phase === "connect"
+            ? t(
+                "overlay.errors.timeout.connectHint",
+                "Check internet or server URL and try again.",
+              )
+            : t(
+                "overlay.errors.timeout.hint",
+                "Try again when the connection is stable.",
+              ),
+      };
+    case "NetworkError":
+      return {
+        title:
+          phase === "connect"
+            ? t("overlay.errors.network.connectTitle", "Can't reach server")
+            : t("overlay.errors.network.title", "Connection lost"),
+        hint:
+          phase === "stream" || phase === "finalize"
+            ? t(
+                "overlay.errors.network.streamHint",
+                "The live session stopped. Check internet and start again.",
+              )
+            : t(
+                "overlay.errors.network.hint",
+                "Check internet, VPN, or server URL and try again.",
+              ),
+      };
+    case "ServerError":
+      return {
+        title: t("overlay.errors.server.title", "Server error"),
+        hint: t(
+          "overlay.errors.server.hint",
+          "The provider is unavailable right now. Try again soon.",
+        ),
+      };
+    case "ParseError":
+      return {
+        title: t("overlay.errors.parse.title", "Bad server response"),
+        hint: t(
+          "overlay.errors.parse.hint",
+          "Try again or check provider compatibility settings.",
+        ),
+      };
+    case "ExtensionOffline":
+      return {
+        title: t("overlay.errors.extensionOffline.title", "Extension offline"),
+        hint: t(
+          "overlay.errors.extensionOffline.hint",
+          "Reconnect the browser extension and try again.",
+        ),
+      };
+    case "MicrophoneUnavailable":
+      return {
+        title: t("overlay.errors.microphone.title", "Microphone unavailable"),
+        hint: t(
+          "overlay.errors.microphone.hint",
+          "Check mic access, selected device, or other apps using it.",
+        ),
+      };
+    case "Unknown":
+    default:
+      return {
+        title: t("overlay.errors.unknown.title", "Transcription failed"),
+        hint: t(
+          "overlay.errors.unknown.hint",
+          "Try again. If it keeps happening, check the logs.",
+        ),
+      };
+  }
+}
+
+const RecordingOverlay: React.FC = () => {
+  const { t } = useTranslation();
+  const [isVisible, setIsVisible] = useState(false);
+  const [state, setState] = useState<ExtendedOverlayState>("recording");
+  const [decapIndicatorEligible, setDecapIndicatorEligible] = useState(false);
+  const [decapIndicatorArmed, setDecapIndicatorArmed] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorHint, setErrorHint] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [errorTechnical, setErrorTechnical] = useState<string | null>(null);
+  const [levels, setLevels] = useState<number[]>(Array(16).fill(0));
+  const [profileName, setProfileName] = useState<string>("");
+  const smoothedLevelsRef = useRef<number[]>(Array(16).fill(0));
+
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+
+    const setupEventListeners = async () => {
+      // Listen for show-overlay event from Rust
+      const unlistenShow = await listen("show-overlay", async (event) => {
+        // Sync language from settings each time overlay is shown
+        await syncLanguageFromSettings();
+
+        const payload = event.payload;
+        // Handle both extended payload objects and legacy string payloads
+        if (isExtendedPayload(payload)) {
+          setState(payload.state);
+          setDecapIndicatorEligible(payload.decapitalize_eligible ?? false);
+          setDecapIndicatorArmed(payload.decapitalize_armed ?? false);
+          if (payload.state === "error") {
+            const envelope = payload.error_envelope;
+            const copy = getOverlayErrorCopy(
+              t,
+              payload.error_category,
+              envelope,
+            );
+            const rawCode =
+              envelope?.display_code ||
+              fallbackCodeFromCategory(payload.error_category);
+            setErrorMessage(copy.title);
+            setErrorHint(copy.hint);
+            setErrorCode(compactOverlayErrorCode(rawCode));
+            setErrorTechnical(envelope?.technical_message || null);
+          } else {
+            setErrorMessage(null);
+            setErrorHint(null);
+            setErrorCode(null);
+            setErrorTechnical(null);
+          }
+        } else {
+          // Legacy string payload (e.g., "recording" or "transcribing")
+          setState(payload as ExtendedOverlayState);
+          setDecapIndicatorEligible(false);
+          setDecapIndicatorArmed(false);
+          setErrorMessage(null);
+          setErrorHint(null);
+          setErrorCode(null);
+          setErrorTechnical(null);
+        }
+        setIsVisible(true);
+      });
+
+      // Listen for profile switch event
+      const unlistenProfileSwitch = await listen<string>("show-profile-switch", (event) => {
+        setProfileName(event.payload);
+        setState("profile_switch");
+        setDecapIndicatorEligible(false);
+        setDecapIndicatorArmed(false);
+        setIsVisible(true);
+      });
+
+      // Listen for hide-overlay event from Rust
+      const unlistenHide = await listen("hide-overlay", () => {
+        setIsVisible(false);
+        setDecapIndicatorEligible(false);
+        setDecapIndicatorArmed(false);
+        setErrorMessage(null);
+        setErrorHint(null);
+        setErrorCode(null);
+        setErrorTechnical(null);
+      });
+
+      // Listen for mic-level updates
+      const unlistenLevel = await listen<number[]>("mic-level", (event) => {
+        const newLevels = event.payload as number[];
+
+        // Apply smoothing to reduce jitter
+        const smoothed = smoothedLevelsRef.current.map((prev, i) => {
+          const target = newLevels[i] || 0;
+          return prev * 0.7 + target * 0.3; // Smooth transition
+        });
+
+        smoothedLevelsRef.current = smoothed;
+        setLevels(smoothed.slice(0, 9));
+      });
+
+      cleanup = () => {
+        unlistenShow();
+        unlistenProfileSwitch();
+        unlistenHide();
+        unlistenLevel();
+      };
+    };
+
+    void setupEventListeners();
+
+    return () => {
+      cleanup?.();
+    };
+  }, [t]);
+
+  useEffect(() => {
+    const shouldPoll =
+      isVisible &&
+      decapIndicatorEligible &&
+      state !== "profile_switch" &&
+      state !== "error";
+    if (!shouldPoll) {
+      if (!decapIndicatorEligible || !isVisible) {
+        setDecapIndicatorArmed(false);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    let inFlight = false;
+
+    const refreshArmState = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const payload = await invoke<{
+          decapitalizeEligible: boolean;
+          decapitalizeArmed: boolean;
+        }>("get_text_replacement_decapitalize_overlay_state");
+
+        if (cancelled) return;
+        setDecapIndicatorEligible(payload.decapitalizeEligible);
+        setDecapIndicatorArmed(payload.decapitalizeArmed);
+      } catch {
+        if (cancelled) return;
+        setDecapIndicatorEligible(false);
+        setDecapIndicatorArmed(false);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void refreshArmState();
+    const intervalId = window.setInterval(() => {
+      void refreshArmState();
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [decapIndicatorEligible, isVisible, state]);
+
+  const getIcon = () => {
+    switch (state) {
+      case "recording":
+        return <MicrophoneIcon />;
+      case "sending":
+        return <SendingIcon />;
+      case "thinking":
+        return <ThinkingIcon />;
+      case "finalizing":
+        return <TranscriptionIcon />;
+      case "error":
+        return <span className="overlay-icon-emoji">❌</span>;
+      case "profile_switch":
+        return <TranscriptionIcon />;
+      case "transcribing":
+      default:
+        return <TranscriptionIcon />;
+    }
+  };
+
+  return (
+    <div className={`recording-overlay ${isVisible ? "fade-in" : ""} ${state === "error" ? "overlay-error" : ""}`}>
+      {decapIndicatorEligible &&
+        decapIndicatorArmed &&
+        state !== "profile_switch" &&
+        state !== "error" && (
+        <div className="overlay-decapitalize-indicator">
+          {t("overlay.decapitalizationIndicator", "Decapitalization")}
+        </div>
+      )}
+
+      <div className="overlay-left">{getIcon()}</div>
+
+      <div className="overlay-middle">
+        {state === "recording" && (
+          <div className="bars-container">
+            {levels.map((v, i) => (
+              <div
+                key={i}
+                className="bar"
+                style={{
+                  height: `${Math.min(20, 4 + Math.pow(v, 0.7) * 16)}px`, // Cap at 20px max height
+                  transition: "height 60ms ease-out, opacity 120ms ease-out",
+                  opacity: Math.max(0.2, v * 1.7), // Minimum opacity for visibility
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {state === "sending" && (
+          <div className="sending-text">Sending...</div>
+        )}
+        {state === "thinking" && (
+          <div className="thinking-text">Thinking...</div>
+        )}
+        {state === "finalizing" && (
+          <div className="transcribing-text">{t("overlay.finalizing", "Finalizing...")}</div>
+        )}
+        {state === "transcribing" && (
+          <div className="transcribing-text">{t("overlay.transcribing")}</div>
+        )}
+        {state === "error" && (
+          <div className="error-copy">
+            <span className="error-title">
+              {errorMessage || t("overlay.errors.unknown.title", "Transcription failed")}
+            </span>
+            <span className="error-hint">
+              {errorHint || t("overlay.errors.unknown.hint", "Try again and check the logs if needed.")}
+            </span>
+          </div>
+        )}
+        {state === "profile_switch" && (
+          <div className="transcribing-text">{profileName}</div>
+        )}
+      </div>
+
+      <div className="overlay-right">
+        {/* Show cancel button for: recording, sending, thinking, finalizing */}
+        {(state === "recording" ||
+          state === "sending" ||
+          state === "thinking" ||
+          state === "finalizing") && (
+          <div
+            className="cancel-button"
+            onClick={() => {
+              commands.cancelOperation();
+            }}
+          >
+            <CancelIcon />
+          </div>
+        )}
+        {state === "error" && (
+          <span
+            className="error-code-chip"
+            title={errorTechnical || undefined}
+          >
+            {errorCode || "E_UNKNOWN"}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default RecordingOverlay;

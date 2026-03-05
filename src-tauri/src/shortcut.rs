@@ -1,0 +1,4166 @@
+use log::{error, info, warn};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::collections::HashSet;
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, Listener, Manager, State};
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+
+use crate::actions::ACTION_MAP;
+use crate::managers::audio::AudioRecordingManager;
+use crate::managers::key_listener::{KeyListenerState, ShortcutEvent};
+use crate::managers::remote_stt::RemoteSttManager;
+use crate::settings::ShortcutBinding;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+use crate::settings::APPLE_INTELLIGENCE_DEFAULT_MODEL_ID;
+use crate::settings::{
+    self, get_settings, AutoSubmitKey, ClipboardHandling, LLMPrompt, OutputWhitespaceMode,
+    OverlayPosition, PasteMethod, RemoteSttDebugMode, ShortcutEngine, SonioxLivePreviewPosition,
+    SonioxLivePreviewSize, SonioxLivePreviewTheme, SoundTheme, TranscriptionProvider,
+    APPLE_INTELLIGENCE_PROVIDER_ID, SONIOX_DEFAULT_LIVE_FINALIZE_TIMEOUT_MS,
+    SONIOX_DEFAULT_MAX_ENDPOINT_DELAY_MS, SONIOX_DEFAULT_MODEL,
+};
+use crate::tray;
+use crate::ManagedToggleState;
+
+/// Track which shortcuts are registered via rdev (not tauri-plugin-global-shortcut)
+pub type RdevShortcutsSet = std::sync::Mutex<HashSet<String>>;
+
+/// Track which shortcut engine is actually running (set at startup, doesn't change until restart)
+pub type ActiveShortcutEngine = std::sync::Mutex<ShortcutEngine>;
+
+const DECAPITALIZE_MONITOR_SHORTCUT_ID_PRIMARY: &str = "__text_replacement_decapitalize_monitor__";
+const DECAPITALIZE_MONITOR_SHORTCUT_ID_SECONDARY: &str =
+    "__text_replacement_decapitalize_monitor__secondary";
+const MIN_DECAPITALIZE_TIMEOUT_MS: u32 = 100;
+const MAX_DECAPITALIZE_TIMEOUT_MS: u32 = 60_000;
+const MIN_DECAPITALIZE_STANDARD_POST_MONITOR_MS: u32 = 0;
+const MAX_DECAPITALIZE_STANDARD_POST_MONITOR_MS: u32 = 60_000;
+const SONIOX_LIVE_PREVIEW_MIN_OPACITY_PERCENT: u8 = 35;
+const SONIOX_LIVE_PREVIEW_MAX_OPACITY_PERCENT: u8 = 100;
+const SONIOX_LIVE_PREVIEW_MIN_INTERIM_OPACITY_PERCENT: u8 = 20;
+const SONIOX_LIVE_PREVIEW_MAX_INTERIM_OPACITY_PERCENT: u8 = 95;
+const SONIOX_LIVE_PREVIEW_MIN_CURSOR_OFFSET_PX: u16 = 24;
+const SONIOX_LIVE_PREVIEW_MAX_CURSOR_OFFSET_PX: u16 = 320;
+const SONIOX_LIVE_PREVIEW_MIN_CUSTOM_WIDTH_PX: u16 = 320;
+const SONIOX_LIVE_PREVIEW_MAX_CUSTOM_WIDTH_PX: u16 = 2200;
+const SONIOX_LIVE_PREVIEW_MIN_CUSTOM_HEIGHT_PX: u16 = 100;
+const SONIOX_LIVE_PREVIEW_MAX_CUSTOM_HEIGHT_PX: u16 = 1400;
+const SONIOX_LIVE_PREVIEW_MIN_CUSTOM_COORD_PX: i32 = -10_000;
+const SONIOX_LIVE_PREVIEW_MAX_CUSTOM_COORD_PX: i32 = 10_000;
+const SONIOX_LIVE_PREVIEW_DEFAULT_FONT_COLOR: &str = "#f5f5f5";
+const SONIOX_LIVE_PREVIEW_DEFAULT_INTERIM_FONT_COLOR: &str = "#f5f5f5";
+const SONIOX_LIVE_PREVIEW_DEFAULT_ACCENT_COLOR: &str = "#ff4d8d";
+
+fn clamp_decapitalize_timeout_ms(value: u32) -> u32 {
+    value.clamp(MIN_DECAPITALIZE_TIMEOUT_MS, MAX_DECAPITALIZE_TIMEOUT_MS)
+}
+
+fn clamp_decapitalize_standard_post_monitor_ms(value: u32) -> u32 {
+    value.clamp(
+        MIN_DECAPITALIZE_STANDARD_POST_MONITOR_MS,
+        MAX_DECAPITALIZE_STANDARD_POST_MONITOR_MS,
+    )
+}
+
+fn clamp_soniox_live_preview_opacity_percent(value: u8) -> u8 {
+    value.clamp(
+        SONIOX_LIVE_PREVIEW_MIN_OPACITY_PERCENT,
+        SONIOX_LIVE_PREVIEW_MAX_OPACITY_PERCENT,
+    )
+}
+
+fn clamp_soniox_live_preview_interim_opacity_percent(value: u8) -> u8 {
+    value.clamp(
+        SONIOX_LIVE_PREVIEW_MIN_INTERIM_OPACITY_PERCENT,
+        SONIOX_LIVE_PREVIEW_MAX_INTERIM_OPACITY_PERCENT,
+    )
+}
+
+fn clamp_soniox_live_preview_cursor_offset_px(value: u16) -> u16 {
+    value.clamp(
+        SONIOX_LIVE_PREVIEW_MIN_CURSOR_OFFSET_PX,
+        SONIOX_LIVE_PREVIEW_MAX_CURSOR_OFFSET_PX,
+    )
+}
+
+fn clamp_soniox_live_preview_custom_width_px(value: u16) -> u16 {
+    value.clamp(
+        SONIOX_LIVE_PREVIEW_MIN_CUSTOM_WIDTH_PX,
+        SONIOX_LIVE_PREVIEW_MAX_CUSTOM_WIDTH_PX,
+    )
+}
+
+fn clamp_soniox_live_preview_custom_height_px(value: u16) -> u16 {
+    value.clamp(
+        SONIOX_LIVE_PREVIEW_MIN_CUSTOM_HEIGHT_PX,
+        SONIOX_LIVE_PREVIEW_MAX_CUSTOM_HEIGHT_PX,
+    )
+}
+
+fn clamp_soniox_live_preview_custom_coord_px(value: i32) -> i32 {
+    value.clamp(
+        SONIOX_LIVE_PREVIEW_MIN_CUSTOM_COORD_PX,
+        SONIOX_LIVE_PREVIEW_MAX_CUSTOM_COORD_PX,
+    )
+}
+
+fn normalize_soniox_live_preview_color(value: &str, fallback: &str) -> String {
+    let trimmed = value.trim();
+    if trimmed.len() == 7
+        && trimmed.starts_with('#')
+        && trimmed.chars().skip(1).all(|c| c.is_ascii_hexdigit())
+    {
+        return format!("#{}", trimmed[1..].to_ascii_lowercase());
+    }
+    warn!(
+        "Invalid live preview color '{}', defaulting to {}",
+        value, fallback
+    );
+    fallback.to_string()
+}
+
+fn normalize_soniox_live_preview_hotkey(value: &str) -> String {
+    value.trim().to_lowercase()
+}
+
+fn refresh_soniox_live_preview_window(app: &AppHandle) {
+    crate::overlay::update_soniox_live_preview_window(app);
+}
+
+fn is_decapitalize_monitor_shortcut_id(id: &str) -> bool {
+    matches!(
+        id,
+        DECAPITALIZE_MONITOR_SHORTCUT_ID_PRIMARY | DECAPITALIZE_MONITOR_SHORTCUT_ID_SECONDARY
+    )
+}
+
+fn build_decapitalize_monitor_bindings(settings: &settings::AppSettings) -> Vec<ShortcutBinding> {
+    if !settings.text_replacement_decapitalize_after_edit_key_enabled {
+        return Vec::new();
+    }
+
+    let normalized_primary_binding =
+        normalize_shortcut_binding(&settings.text_replacement_decapitalize_after_edit_key);
+    let mut bindings = Vec::new();
+
+    if !normalized_primary_binding.is_empty() {
+        bindings.push(ShortcutBinding {
+            id: DECAPITALIZE_MONITOR_SHORTCUT_ID_PRIMARY.to_string(),
+            name: "Text Replacement Decapitalize Monitor".to_string(),
+            description: "Passive monitor key for decapitalizing the next chunk after manual edits"
+                .to_string(),
+            default_binding: normalized_primary_binding.clone(),
+            current_binding: normalized_primary_binding.clone(),
+        });
+    }
+
+    if settings.text_replacement_decapitalize_after_edit_secondary_key_enabled {
+        let normalized_secondary_binding = normalize_shortcut_binding(
+            &settings.text_replacement_decapitalize_after_edit_secondary_key,
+        );
+
+        if !normalized_secondary_binding.is_empty()
+            && normalized_secondary_binding != normalized_primary_binding
+        {
+            bindings.push(ShortcutBinding {
+                id: DECAPITALIZE_MONITOR_SHORTCUT_ID_SECONDARY.to_string(),
+                name: "Text Replacement Decapitalize Monitor (Secondary)".to_string(),
+                description:
+                    "Optional second passive monitor key for decapitalizing the next chunk"
+                        .to_string(),
+                default_binding: normalized_secondary_binding.clone(),
+                current_binding: normalized_secondary_binding,
+            });
+        }
+    }
+
+    bindings
+}
+
+fn sync_decapitalize_monitor_shortcut(
+    app: &AppHandle,
+    settings: &settings::AppSettings,
+) -> Result<(), String> {
+    if let Some(rdev_set) = app.try_state::<RdevShortcutsSet>() {
+        let mut rdev_shortcuts = rdev_set.lock().expect("Failed to lock rdev shortcuts");
+        for monitor_id in [
+            DECAPITALIZE_MONITOR_SHORTCUT_ID_PRIMARY,
+            DECAPITALIZE_MONITOR_SHORTCUT_ID_SECONDARY,
+        ] {
+            if rdev_shortcuts.contains(monitor_id) {
+                unregister_shortcut_via_rdev(app, monitor_id, &mut rdev_shortcuts)?;
+            }
+        }
+    }
+
+    let monitor_bindings = build_decapitalize_monitor_bindings(settings);
+    if monitor_bindings.is_empty() {
+        return Ok(());
+    }
+
+    // The monitor key must be passive, so it is always registered via rdev.
+    start_rdev_listener(app);
+    for binding in monitor_bindings {
+        register_shortcut_via_rdev(app, binding)?;
+    }
+
+    Ok(())
+}
+
+/// Whether a binding should be active based on feature toggle settings.
+fn is_binding_enabled_for_settings(settings: &settings::AppSettings, binding_id: &str) -> bool {
+    match binding_id {
+        "send_to_extension" => settings.send_to_extension_enabled,
+        "send_to_extension_with_selection" => settings.send_to_extension_with_selection_enabled,
+        "send_screenshot_to_extension" => settings.send_screenshot_to_extension_enabled,
+        "voice_command" => settings.voice_command_enabled,
+        _ => true,
+    }
+}
+
+/// Best-effort check whether a binding is currently registered.
+fn is_binding_currently_registered(app: &AppHandle, binding: &ShortcutBinding) -> bool {
+    if let Some(rdev_set) = app.try_state::<RdevShortcutsSet>() {
+        let rdev_shortcuts = rdev_set.lock().expect("Failed to lock rdev shortcuts");
+        if rdev_shortcuts.contains(&binding.id) {
+            return true;
+        }
+    }
+
+    if binding.current_binding.trim().is_empty() {
+        return false;
+    }
+
+    match binding.current_binding.parse::<Shortcut>() {
+        Ok(shortcut) => app.global_shortcut().is_registered(shortcut),
+        Err(_) => false,
+    }
+}
+
+/// Synchronize the physical registration lifecycle for feature-gated shortcuts.
+fn sync_feature_shortcut_registration(
+    app: &AppHandle,
+    settings: &settings::AppSettings,
+    binding_id: &str,
+    enabled: bool,
+) -> Result<(), String> {
+    let Some(binding) = settings.bindings.get(binding_id).cloned() else {
+        return Ok(());
+    };
+
+    if enabled {
+        if binding.current_binding.trim().is_empty() {
+            return Ok(());
+        }
+        if !is_binding_currently_registered(app, &binding) {
+            register_shortcut(app, binding)?;
+        }
+        return Ok(());
+    }
+
+    if is_binding_currently_registered(app, &binding) {
+        unregister_shortcut(app, binding)?;
+    }
+
+    Ok(())
+}
+
+pub fn init_shortcuts(app: &AppHandle) {
+    let default_bindings = settings::get_default_settings().bindings;
+    let user_settings = settings::load_or_create_app_settings(app);
+
+    // On Windows, only start rdev listener if rdev engine is selected
+    // This avoids the overhead of processing every keystroke when using Tauri engine
+    #[cfg(target_os = "windows")]
+    {
+        // Store the active engine at startup (this won't change until restart)
+        if let Some(active_engine_state) = app.try_state::<ActiveShortcutEngine>() {
+            if let Ok(mut engine) = active_engine_state.lock() {
+                *engine = user_settings.shortcut_engine;
+            }
+        }
+
+        // Always install the event bridge once so feature-specific rdev registrations can work
+        // even when the main shortcut engine is Tauri.
+        setup_rdev_shortcut_handler(app);
+
+        if user_settings.shortcut_engine == ShortcutEngine::Rdev {
+            // Start the rdev key listener
+            start_rdev_listener(app);
+            info!("Using rdev shortcut engine (processes all keystrokes)");
+        } else if user_settings.text_replacement_decapitalize_after_edit_key_enabled {
+            start_rdev_listener(app);
+            info!(
+                "Using Tauri shortcut engine with rdev monitor key for text replacement decapitalize trigger"
+            );
+        } else {
+            info!("Using Tauri shortcut engine (high performance, limited key support)");
+        }
+    }
+
+    // On non-Windows platforms, always start rdev as fallback for unsupported shortcuts
+    #[cfg(not(target_os = "windows"))]
+    {
+        start_rdev_listener(app);
+        setup_rdev_shortcut_handler(app);
+    }
+
+    // Register all default shortcuts, applying user customizations
+    for (id, default_binding) in default_bindings {
+        if id == "cancel" {
+            continue; // Skip cancel shortcut, it will be registered dynamically
+        }
+        let binding = user_settings
+            .bindings
+            .get(&id)
+            .cloned()
+            .unwrap_or(default_binding);
+
+        // Skip shortcuts that belong to disabled feature-toggled actions.
+        if !is_binding_enabled_for_settings(&user_settings, &id) {
+            continue;
+        }
+
+        // Skip empty bindings (intentionally unbound shortcuts like voice_command, cycle_profile)
+        if !binding.current_binding.is_empty() {
+            if let Err(e) = register_shortcut(app, binding) {
+                error!("Failed to register shortcut {} during init: {}", id, e);
+            }
+        }
+    }
+
+    // Register transcription profile shortcuts
+    for profile in &user_settings.transcription_profiles {
+        let binding_id = format!("transcribe_{}", profile.id);
+        if let Some(binding) = user_settings.bindings.get(&binding_id) {
+            // Only register if the binding has a key assigned
+            if !binding.current_binding.is_empty() {
+                if let Err(e) = register_shortcut(app, binding.clone()) {
+                    error!(
+                        "Failed to register transcription profile shortcut {} during init: {}",
+                        binding_id, e
+                    );
+                }
+            }
+        }
+    }
+
+    if let Err(err) = sync_decapitalize_monitor_shortcut(app, &user_settings) {
+        warn!(
+            "Failed to sync text replacement decapitalize monitor shortcut during init: {}",
+            err
+        );
+    }
+}
+
+/// Start the rdev key listener
+fn start_rdev_listener(app: &AppHandle) {
+    if let Some(key_listener_state) = app.try_state::<KeyListenerState>() {
+        let manager = key_listener_state.manager.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) = manager.start().await {
+                error!("Failed to start rdev key listener: {}", e);
+            }
+        });
+    } else {
+        error!("KeyListenerState not found - rdev shortcuts won't work");
+    }
+}
+
+/// Set up handler for rdev-shortcut events (handles shortcuts that tauri doesn't support)
+fn setup_rdev_shortcut_handler(app: &AppHandle) {
+    let app_handle = app.clone();
+    app.listen("rdev-shortcut", move |event| {
+        if let Ok(shortcut_event) = serde_json::from_str::<ShortcutEvent>(event.payload()) {
+            handle_rdev_shortcut_event(&app_handle, shortcut_event);
+        } else {
+            warn!("Failed to parse rdev-shortcut event payload");
+        }
+    });
+}
+
+/// Handle a shortcut event from rdev (mirrors the tauri-plugin-global-shortcut handler logic)
+fn handle_rdev_shortcut_event(app: &AppHandle, event: ShortcutEvent) {
+    let binding_id = event.id;
+    let shortcut_string = event.binding;
+    let pressed = event.pressed;
+
+    let settings = get_settings(app);
+
+    if is_decapitalize_monitor_shortcut_id(&binding_id) {
+        if pressed && settings.text_replacement_decapitalize_after_edit_key_enabled {
+            crate::text_replacement_decapitalize::mark_edit_key_pressed(
+                clamp_decapitalize_timeout_ms(settings.text_replacement_decapitalize_timeout_ms),
+            );
+        }
+        return;
+    }
+
+    // Look up action - for profile-based bindings, fall back to "transcribe" action
+    let action = ACTION_MAP.get(&binding_id).or_else(|| {
+        if binding_id.starts_with("transcribe_") {
+            ACTION_MAP.get("transcribe")
+        } else {
+            None
+        }
+    });
+
+    let Some(action) = action else {
+        warn!(
+            "No action defined for rdev shortcut ID '{}'. Binding: '{}'",
+            binding_id, shortcut_string
+        );
+        return;
+    };
+
+    // Handle cancel action
+    if binding_id == "cancel" {
+        let audio_manager = app.state::<Arc<AudioRecordingManager>>();
+        if audio_manager.is_recording() && pressed {
+            action.start(app, &binding_id, &shortcut_string);
+        }
+        return;
+    }
+
+    // Skip actions that are feature-disabled.
+    if !is_binding_enabled_for_settings(&settings, &binding_id) {
+        return;
+    }
+
+    // Determine push-to-talk setting
+    let use_push_to_talk = match binding_id.as_str() {
+        "send_to_extension" => settings.send_to_extension_push_to_talk,
+        "send_to_extension_with_selection" => {
+            settings.send_to_extension_with_selection_push_to_talk
+        }
+        "ai_replace_selection" => settings.ai_replace_selection_push_to_talk,
+        "send_screenshot_to_extension" => settings.send_screenshot_to_extension_push_to_talk,
+        "voice_command" => settings.voice_command_push_to_talk,
+        "transcribe" => {
+            if settings.active_profile_id == "default" {
+                settings.push_to_talk
+            } else {
+                settings
+                    .transcription_profile(&settings.active_profile_id)
+                    .map(|p| p.push_to_talk)
+                    .unwrap_or(settings.push_to_talk)
+            }
+        }
+        id if id.starts_with("transcribe_") => settings
+            .transcription_profile_by_binding(id)
+            .map(|p| p.push_to_talk)
+            .unwrap_or(settings.push_to_talk),
+        _ => settings.push_to_talk,
+    };
+
+    // Handle instant actions
+    if action.is_instant() {
+        let should_fire = if action.instant_fire_on_release() {
+            !pressed
+        } else {
+            pressed
+        };
+
+        if should_fire {
+            action.start(app, &binding_id, &shortcut_string);
+        }
+        return;
+    }
+
+    if use_push_to_talk {
+        if pressed {
+            action.start(app, &binding_id, &shortcut_string);
+        } else {
+            action.stop(app, &binding_id, &shortcut_string);
+        }
+    } else {
+        // Toggle mode
+        if pressed {
+            let should_start: bool;
+            {
+                let toggle_state_manager = app.state::<ManagedToggleState>();
+                let mut states = toggle_state_manager
+                    .lock()
+                    .expect("Failed to lock toggle state manager");
+
+                let is_currently_active = states
+                    .active_toggles
+                    .entry(binding_id.clone())
+                    .or_insert(false);
+
+                should_start = !*is_currently_active;
+                *is_currently_active = should_start;
+            }
+
+            if should_start {
+                action.start(app, &binding_id, &shortcut_string);
+            } else {
+                action.stop(app, &binding_id, &shortcut_string);
+            }
+        }
+    }
+}
+
+#[derive(Serialize, Type)]
+pub struct BindingResponse {
+    success: bool,
+    binding: Option<ShortcutBinding>,
+    error: Option<String>,
+}
+
+#[derive(Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DecapitalizeOverlayStateResponse {
+    decapitalize_eligible: bool,
+    decapitalize_armed: bool,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_binding(
+    app: AppHandle,
+    id: String,
+    binding: String,
+) -> Result<BindingResponse, String> {
+    let mut settings = settings::get_settings(&app);
+
+    // Get the binding to modify - unified error handling via Err
+    let binding_to_modify = settings
+        .bindings
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| format!("Binding with id '{}' not found", id))?;
+
+    // If this is the cancel binding, just update the settings and return
+    // It's managed dynamically, so we don't register/unregister here
+    if id == "cancel" {
+        let mut b = binding_to_modify;
+        b.current_binding = binding;
+        settings.bindings.insert(id.clone(), b.clone());
+        settings::write_settings(&app, settings);
+        return Ok(BindingResponse {
+            success: true,
+            binding: Some(b),
+            error: None,
+        });
+    }
+
+    // 1. Validate the new shortcut BEFORE unregistering the old one
+    //    This prevents losing the shortcut if the new one is invalid
+    if let Err(e) = validate_shortcut_string(&binding) {
+        warn!("change_binding validation error: {}", e);
+        return Err(e);
+    }
+
+    // 2. Create the updated binding
+    let mut updated_binding = binding_to_modify.clone();
+    updated_binding.current_binding = binding;
+
+    // 3. Unregister the existing binding
+    //    We proceed even if this fails (shortcut might already be unregistered)
+    if let Err(e) = unregister_shortcut(&app, binding_to_modify.clone()) {
+        warn!(
+            "change_binding: failed to unregister old shortcut (proceeding anyway): {}",
+            e
+        );
+    }
+
+    // 4. Register the new binding WITH ROLLBACK on failure
+    //    Only register if this binding's feature is currently enabled.
+    if is_binding_enabled_for_settings(&settings, &id) {
+        if let Err(e) = register_shortcut(&app, updated_binding.clone()) {
+            error!("change_binding: failed to register new shortcut: {}", e);
+
+            // Rollback: attempt to restore the old binding (only if it wasn't empty)
+            if !binding_to_modify.current_binding.is_empty() {
+                if let Err(rollback_err) = register_shortcut(&app, binding_to_modify) {
+                    let combined_error = format!(
+                        "Failed to register shortcut: {}. Additionally, failed to restore previous shortcut: {}",
+                        e, rollback_err
+                    );
+                    error!("change_binding: CRITICAL - {}", combined_error);
+                    return Err(combined_error);
+                } else {
+                    warn!("change_binding: rolled back to previous shortcut");
+                }
+            }
+
+            return Err(format!("Failed to register shortcut: {}", e));
+        }
+    }
+
+    // 5. Update the binding in the settings
+    settings.bindings.insert(id, updated_binding.clone());
+
+    // 6. Save the settings
+    settings::write_settings(&app, settings);
+
+    // Return the updated binding
+    Ok(BindingResponse {
+        success: true,
+        binding: Some(updated_binding),
+        error: None,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn reset_binding(app: AppHandle, id: String) -> Result<BindingResponse, String> {
+    let binding = settings::get_stored_binding(&app, &id);
+
+    return change_binding(app, id, binding.default_binding);
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ptt_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+
+    // Update the setting
+    settings.push_to_talk = enabled;
+
+    settings::write_settings(&app, settings);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_preview_output_only_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.preview_output_only_enabled = enabled;
+    settings::write_settings(&app, settings);
+    if !enabled && crate::managers::preview_output_mode::is_active() {
+        crate::managers::preview_output_mode::deactivate_session(&app);
+        crate::overlay::end_soniox_live_preview_session();
+        crate::overlay::reset_soniox_live_preview(&app);
+        crate::overlay::hide_soniox_live_preview_window(&app);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_audio_feedback_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.audio_feedback = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_audio_feedback_volume_setting(app: AppHandle, volume: f32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.audio_feedback_volume = volume;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_sound_theme_setting(app: AppHandle, theme: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let parsed = match theme.as_str() {
+        "marimba" => SoundTheme::Marimba,
+        "pop" => SoundTheme::Pop,
+        "custom" => SoundTheme::Custom,
+        other => {
+            warn!("Invalid sound theme '{}', defaulting to marimba", other);
+            SoundTheme::Marimba
+        }
+    };
+    settings.sound_theme = parsed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_translate_to_english_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.translate_to_english = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_selected_language_setting(app: AppHandle, language: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.selected_language = language;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_transcription_provider_setting(
+    app: AppHandle,
+    provider: String,
+) -> Result<(), String> {
+    let parsed = match provider.as_str() {
+        "local" => TranscriptionProvider::Local,
+        "remote_openai_compatible" => TranscriptionProvider::RemoteOpenAiCompatible,
+        "remote_soniox" => TranscriptionProvider::RemoteSoniox,
+        other => {
+            warn!(
+                "Invalid transcription provider '{}', defaulting to local",
+                other
+            );
+            TranscriptionProvider::Local
+        }
+    };
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        if matches!(
+            parsed,
+            TranscriptionProvider::RemoteOpenAiCompatible | TranscriptionProvider::RemoteSoniox
+        ) {
+            return Err("Remote transcription providers are only available on Windows".to_string());
+        }
+    }
+
+    let mut settings = settings::get_settings(&app);
+    settings.transcription_provider = parsed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_overlay_position_setting(app: AppHandle, position: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let parsed = match position.as_str() {
+        "none" => OverlayPosition::None,
+        "top" => OverlayPosition::Top,
+        "bottom" => OverlayPosition::Bottom,
+        other => {
+            warn!("Invalid overlay position '{}', defaulting to bottom", other);
+            OverlayPosition::Bottom
+        }
+    };
+    settings.overlay_position = parsed;
+    settings::write_settings(&app, settings);
+
+    // Update overlay position without recreating window
+    crate::utils::update_overlay_position(&app);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_error_overlay_auto_hide_ms_setting(
+    app: AppHandle,
+    value_ms: u64,
+) -> Result<(), String> {
+    let normalized = crate::plus_overlay_state::set_error_overlay_auto_hide_ms(value_ms);
+    let mut settings = settings::get_settings(&app);
+    settings.error_overlay_auto_hide_ms = normalized;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_enabled = enabled;
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_position_setting(
+    app: AppHandle,
+    position: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let parsed = match position.as_str() {
+        "top" => SonioxLivePreviewPosition::Top,
+        "bottom" => SonioxLivePreviewPosition::Bottom,
+        "near_cursor" => SonioxLivePreviewPosition::NearCursor,
+        "custom_xy" => SonioxLivePreviewPosition::CustomXY,
+        other => {
+            warn!(
+                "Invalid live preview position '{}', defaulting to bottom",
+                other
+            );
+            SonioxLivePreviewPosition::Bottom
+        }
+    };
+    settings.soniox_live_preview_position = parsed;
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_custom_x_setting(
+    app: AppHandle,
+    x_px: i32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_custom_x_px = clamp_soniox_live_preview_custom_coord_px(x_px);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_custom_y_setting(
+    app: AppHandle,
+    y_px: i32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_custom_y_px = clamp_soniox_live_preview_custom_coord_px(y_px);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_cursor_offset_setting(
+    app: AppHandle,
+    distance_px: u16,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_cursor_offset_px =
+        clamp_soniox_live_preview_cursor_offset_px(distance_px);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_size_setting(app: AppHandle, size: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let parsed = match size.as_str() {
+        "small" => SonioxLivePreviewSize::Small,
+        "medium" => SonioxLivePreviewSize::Medium,
+        "large" => SonioxLivePreviewSize::Large,
+        "custom" => SonioxLivePreviewSize::Custom,
+        other => {
+            warn!(
+                "Invalid live preview size '{}', defaulting to medium",
+                other
+            );
+            SonioxLivePreviewSize::Medium
+        }
+    };
+    settings.soniox_live_preview_size = parsed;
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_custom_width_setting(
+    app: AppHandle,
+    width_px: u16,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_custom_width_px =
+        clamp_soniox_live_preview_custom_width_px(width_px);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_custom_height_setting(
+    app: AppHandle,
+    height_px: u16,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_custom_height_px =
+        clamp_soniox_live_preview_custom_height_px(height_px);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_theme_setting(
+    app: AppHandle,
+    theme: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let parsed = match theme.as_str() {
+        "main_dark" => SonioxLivePreviewTheme::MainDark,
+        "ocean" => SonioxLivePreviewTheme::Ocean,
+        "light" => SonioxLivePreviewTheme::Light,
+        other => {
+            warn!(
+                "Invalid live preview theme '{}', defaulting to main_dark",
+                other
+            );
+            SonioxLivePreviewTheme::MainDark
+        }
+    };
+    settings.soniox_live_preview_theme = parsed;
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_opacity_setting(
+    app: AppHandle,
+    opacity_percent: u8,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_opacity_percent =
+        clamp_soniox_live_preview_opacity_percent(opacity_percent);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_font_color_setting(
+    app: AppHandle,
+    color: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_font_color =
+        normalize_soniox_live_preview_color(&color, SONIOX_LIVE_PREVIEW_DEFAULT_FONT_COLOR);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_interim_font_color_setting(
+    app: AppHandle,
+    color: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_interim_font_color =
+        normalize_soniox_live_preview_color(&color, SONIOX_LIVE_PREVIEW_DEFAULT_INTERIM_FONT_COLOR);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_accent_color_setting(
+    app: AppHandle,
+    color: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_accent_color =
+        normalize_soniox_live_preview_color(&color, SONIOX_LIVE_PREVIEW_DEFAULT_ACCENT_COLOR);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_interim_opacity_setting(
+    app: AppHandle,
+    opacity_percent: u8,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_interim_opacity_percent =
+        clamp_soniox_live_preview_interim_opacity_percent(opacity_percent);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_close_hotkey_setting(
+    app: AppHandle,
+    hotkey: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_close_hotkey = normalize_soniox_live_preview_hotkey(&hotkey);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_clear_hotkey_setting(
+    app: AppHandle,
+    hotkey: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_clear_hotkey = normalize_soniox_live_preview_hotkey(&hotkey);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_flush_hotkey_setting(
+    app: AppHandle,
+    hotkey: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_flush_hotkey = normalize_soniox_live_preview_hotkey(&hotkey);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_process_hotkey_setting(
+    app: AppHandle,
+    hotkey: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_process_hotkey = normalize_soniox_live_preview_hotkey(&hotkey);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_insert_hotkey_setting(
+    app: AppHandle,
+    hotkey: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_insert_hotkey = normalize_soniox_live_preview_hotkey(&hotkey);
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_show_clear_button_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_show_clear_button = enabled;
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_show_flush_button_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_show_flush_button = enabled;
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_show_process_button_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_show_process_button = enabled;
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_preview_show_insert_button_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_preview_show_insert_button = enabled;
+    settings::write_settings(&app, settings);
+    refresh_soniox_live_preview_window(&app);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_debug_mode_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.debug_mode = enabled;
+    settings::write_settings(&app, settings);
+
+    // Emit event to notify frontend of debug mode change
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "debug_mode",
+            "value": enabled
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_start_hidden_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.start_hidden = enabled;
+    settings::write_settings(&app, settings);
+
+    // Notify frontend
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "start_hidden",
+            "value": enabled
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_autostart_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    // Apply OS-level autostart first so UI/store can roll back on failure.
+    let autostart_manager = app.autolaunch();
+    if enabled {
+        autostart_manager
+            .enable()
+            .map_err(|e| format!("Failed to enable autostart: {e}"))?;
+    } else {
+        autostart_manager
+            .disable()
+            .map_err(|e| format!("Failed to disable autostart: {e}"))?;
+    }
+
+    let mut settings = settings::get_settings(&app);
+    settings.autostart_enabled = enabled;
+    settings::write_settings(&app, settings);
+
+    // Notify frontend
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "autostart_enabled",
+            "value": enabled
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_update_checks_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.update_checks_enabled = enabled;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "update_checks_enabled",
+            "value": enabled
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_beta_voice_commands_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.beta_voice_commands_enabled = enabled;
+
+    let forced_voice_command_disable = !enabled && settings.voice_command_enabled;
+    if !enabled {
+        settings.voice_command_enabled = false;
+        // Keep runtime shortcut registration aligned with visibility toggle.
+        sync_feature_shortcut_registration(&app, &settings, "voice_command", false)?;
+    }
+
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "beta_voice_commands_enabled",
+            "value": enabled
+        }),
+    );
+
+    if forced_voice_command_disable {
+        let _ = app.emit(
+            "settings-changed",
+            serde_json::json!({
+                "setting": "voice_command_enabled",
+                "value": false
+            }),
+        );
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_button_show_aot_toggle_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_button_show_aot_toggle = enabled;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "voice_button_show_aot_toggle",
+            "value": enabled
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_button_single_click_close_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_button_single_click_close = enabled;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit(
+        "settings-changed",
+        serde_json::json!({
+            "setting": "voice_button_single_click_close",
+            "value": enabled
+        }),
+    );
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn update_custom_words(app: AppHandle, words: Vec<String>) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.custom_words = words;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_custom_words_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.custom_words_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_custom_words_ngram_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.custom_words_ngram_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_word_correction_threshold_setting(
+    app: AppHandle,
+    threshold: f64,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.word_correction_threshold = threshold;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_paste_method_setting(app: AppHandle, method: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let parsed = match method.as_str() {
+        "ctrl_v" => PasteMethod::CtrlV,
+        "direct" => PasteMethod::Direct,
+        "none" => PasteMethod::None,
+        "shift_insert" => PasteMethod::ShiftInsert,
+        "ctrl_shift_v" => PasteMethod::CtrlShiftV,
+        other => {
+            warn!("Invalid paste method '{}', defaulting to ctrl_v", other);
+            PasteMethod::CtrlV
+        }
+    };
+    settings.paste_method = parsed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_paste_delay_ms_setting(app: AppHandle, delay: u64) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.paste_delay_ms = delay;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_clipboard_handling_setting(app: AppHandle, handling: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let parsed = match handling.as_str() {
+        "dont_modify" => ClipboardHandling::DontModify,
+        "copy_to_clipboard" => ClipboardHandling::CopyToClipboard,
+        "restore_advanced" => ClipboardHandling::RestoreAdvanced,
+        other => {
+            warn!(
+                "Invalid clipboard handling '{}', defaulting to dont_modify",
+                other
+            );
+            ClipboardHandling::DontModify
+        }
+    };
+    settings.clipboard_handling = parsed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_auto_submit_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.auto_submit = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_auto_submit_key_setting(app: AppHandle, key: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let parsed = match key.as_str() {
+        "enter" => AutoSubmitKey::Enter,
+        "ctrl_enter" => AutoSubmitKey::CtrlEnter,
+        "cmd_enter" => AutoSubmitKey::CmdEnter,
+        other => {
+            warn!("Invalid auto submit key '{}', defaulting to enter", other);
+            AutoSubmitKey::Enter
+        }
+    };
+    settings.auto_submit_key = parsed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_convert_lf_to_crlf_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.convert_lf_to_crlf = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_remote_stt_base_url_setting(app: AppHandle, base_url: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.remote_stt.base_url = base_url;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_remote_stt_model_id_setting(app: AppHandle, model_id: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.remote_stt.model_id = model_id;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_model_setting(app: AppHandle, model: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_model = if model.trim().is_empty() {
+        SONIOX_DEFAULT_MODEL.to_string()
+    } else {
+        model.trim().to_string()
+    };
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_timeout_setting(app: AppHandle, timeout_seconds: u32) -> Result<(), String> {
+    if !(10..=300).contains(&timeout_seconds) {
+        return Err("Timeout must be between 10 and 300 seconds".to_string());
+    }
+
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_timeout_seconds = timeout_seconds;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_language_hints_setting(
+    app: AppHandle,
+    hints: Vec<String>,
+) -> Result<(), String> {
+    let normalized_hints = crate::language_resolver::normalize_soniox_hint_list(hints);
+    if !normalized_hints.rejected.is_empty() {
+        warn!(
+            "Ignoring unsupported Soniox language hints from settings update: {}",
+            normalized_hints.rejected.join(", ")
+        );
+    }
+
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_language_hints = normalized_hints.normalized.into_iter().take(100).collect();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_context_general_json_setting(
+    app: AppHandle,
+    general_json: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings::build_soniox_context_from_parts(
+        &general_json,
+        &settings.soniox_context_text,
+        &settings.soniox_context_terms,
+    )?;
+    settings.soniox_context_general_json = general_json.trim().to_string();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_context_text_setting(app: AppHandle, text: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings::build_soniox_context_from_parts(
+        &settings.soniox_context_general_json,
+        &text,
+        &settings.soniox_context_terms,
+    )?;
+    settings.soniox_context_text = text.trim().to_string();
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_context_terms_setting(
+    app: AppHandle,
+    terms: Vec<String>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let normalized_terms = settings::normalize_soniox_terms(&terms);
+    settings::build_soniox_context_from_parts(
+        &settings.soniox_context_general_json,
+        &settings.soniox_context_text,
+        &normalized_terms,
+    )?;
+    settings.soniox_context_terms = normalized_terms;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_use_profile_language_hint_only_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_use_profile_language_hint_only = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_language_hints_strict_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_language_hints_strict = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_endpoint_detection_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_enable_endpoint_detection = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_max_endpoint_delay_ms_setting(
+    app: AppHandle,
+    delay_ms: u32,
+) -> Result<(), String> {
+    if !(500..=3000).contains(&delay_ms) {
+        return Err("Soniox endpoint delay must be between 500 and 3000 ms".to_string());
+    }
+
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_max_endpoint_delay_ms = delay_ms;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_language_identification_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_enable_language_identification = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_speaker_diarization_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_enable_speaker_diarization = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_keepalive_interval_seconds_setting(
+    app: AppHandle,
+    seconds: u32,
+) -> Result<(), String> {
+    if !(5..=20).contains(&seconds) {
+        return Err("Soniox keepalive interval must be between 5 and 20 seconds".to_string());
+    }
+
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_keepalive_interval_seconds = seconds;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_finalize_timeout_ms_setting(
+    app: AppHandle,
+    timeout_ms: u32,
+) -> Result<(), String> {
+    if !(100..=20000).contains(&timeout_ms) {
+        return Err("Soniox live finalize timeout must be between 100 and 20000 ms".to_string());
+    }
+
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_finalize_timeout_ms = timeout_ms;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_live_instant_stop_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_live_instant_stop = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_realtime_fuzzy_correction_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_realtime_fuzzy_correction_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_soniox_realtime_keep_safety_buffer_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_realtime_keep_safety_buffer_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn reset_soniox_settings_to_defaults(app: AppHandle) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.soniox_model = SONIOX_DEFAULT_MODEL.to_string();
+    settings.soniox_timeout_seconds = 30;
+    settings.soniox_live_enabled = true;
+    settings.soniox_language_hints = vec!["en".to_string()];
+    settings.soniox_context_general_json = String::new();
+    settings.soniox_context_text = String::new();
+    settings.soniox_context_terms = Vec::new();
+    settings.soniox_use_profile_language_hint_only = false;
+    settings.soniox_language_hints_strict = false;
+    settings.soniox_enable_endpoint_detection = true;
+    settings.soniox_max_endpoint_delay_ms = SONIOX_DEFAULT_MAX_ENDPOINT_DELAY_MS;
+    settings.soniox_enable_language_identification = true;
+    settings.soniox_enable_speaker_diarization = true;
+    settings.soniox_keepalive_interval_seconds = 10;
+    settings.soniox_live_finalize_timeout_ms = SONIOX_DEFAULT_LIVE_FINALIZE_TIMEOUT_MS;
+    settings.soniox_live_instant_stop = false;
+    settings.soniox_realtime_fuzzy_correction_enabled = false;
+    settings.soniox_realtime_keep_safety_buffer_enabled = false;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_transcription_prompt_setting(
+    app: AppHandle,
+    model_id: String,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    if prompt.trim().is_empty() {
+        settings.transcription_prompts.remove(&model_id);
+    } else {
+        settings.transcription_prompts.insert(model_id, prompt);
+    }
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_remote_stt_debug_capture_setting(
+    app: AppHandle,
+    enabled: bool,
+    remote_manager: State<'_, Arc<RemoteSttManager>>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.remote_stt.debug_capture = enabled;
+    settings::write_settings(&app, settings);
+
+    if !enabled {
+        remote_manager.clear_debug();
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_remote_stt_debug_mode_setting(app: AppHandle, mode: String) -> Result<(), String> {
+    let parsed = match mode.as_str() {
+        "normal" => RemoteSttDebugMode::Normal,
+        "verbose" => RemoteSttDebugMode::Verbose,
+        other => {
+            warn!(
+                "Invalid remote STT debug mode '{}', defaulting to normal",
+                other
+            );
+            RemoteSttDebugMode::Normal
+        }
+    };
+
+    let mut settings = settings::get_settings(&app);
+    settings.remote_stt.debug_mode = parsed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_post_process_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.post_process_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+// ============================================================================
+// Extended Thinking / Reasoning Settings
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_post_process_reasoning_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.post_process_reasoning_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_post_process_reasoning_budget_setting(
+    app: AppHandle,
+    budget: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    // Enforce minimum of 1024 per OpenRouter requirements
+    settings.post_process_reasoning_budget = budget.max(1024);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_reasoning_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_reasoning_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_reasoning_budget_setting(
+    app: AppHandle,
+    budget: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_reasoning_budget = budget.max(1024);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_reasoning_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_reasoning_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_reasoning_budget_setting(
+    app: AppHandle,
+    budget: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_reasoning_budget = budget.max(1024);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+// ============================================================================
+// Voice Command Center Settings
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_enabled = enabled;
+    sync_feature_shortcut_registration(&app, &settings, "voice_command", enabled)?;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_llm_fallback_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_llm_fallback = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_system_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_system_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_template_setting(
+    app: AppHandle,
+    template: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_template = template;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_keep_window_open_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_keep_window_open = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_auto_run_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_auto_run = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_auto_run_seconds_setting(
+    app: AppHandle,
+    seconds: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_auto_run_seconds = seconds.clamp(1, 10);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_default_threshold_setting(
+    app: AppHandle,
+    threshold: f64,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_default_threshold = threshold.clamp(0.0, 1.0);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_defaults_setting(
+    app: AppHandle,
+    defaults: settings::VoiceCommandDefaults,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_defaults = defaults;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_commands_setting(
+    app: AppHandle,
+    commands: Vec<settings::VoiceCommand>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_commands = commands;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_use_levenshtein_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_use_levenshtein = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_levenshtein_threshold_setting(
+    app: AppHandle,
+    threshold: f64,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_levenshtein_threshold = threshold.clamp(0.1, 0.5);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_use_phonetic_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_use_phonetic = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_phonetic_boost_setting(
+    app: AppHandle,
+    boost: f64,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_phonetic_boost = boost.clamp(0.3, 0.8);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_word_similarity_threshold_setting(
+    app: AppHandle,
+    threshold: f64,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_word_similarity_threshold = threshold.clamp(0.5, 0.9);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+// ============================================================================
+// Transcription Profile Settings
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_profile_switch_overlay_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.profile_switch_overlay_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_post_process_base_url_setting(
+    app: AppHandle,
+    provider_id: String,
+    base_url: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let label = settings
+        .post_process_provider(&provider_id)
+        .map(|provider| provider.label.clone())
+        .ok_or_else(|| format!("Provider '{}' not found", provider_id))?;
+
+    let provider = settings
+        .post_process_provider_mut(&provider_id)
+        .expect("Provider looked up above must exist");
+
+    if provider.id != "custom" {
+        return Err(format!(
+            "Provider '{}' does not allow editing the base URL",
+            label
+        ));
+    }
+
+    provider.base_url = base_url;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Generic helper to validate provider exists
+fn validate_provider_exists(
+    settings: &settings::AppSettings,
+    provider_id: &str,
+) -> Result<(), String> {
+    if !settings
+        .post_process_providers
+        .iter()
+        .any(|provider| provider.id == provider_id)
+    {
+        return Err(format!("Provider '{}' not found", provider_id));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_post_process_api_key_setting(
+    app: AppHandle,
+    provider_id: String,
+    api_key: String,
+) -> Result<(), String> {
+    let settings = settings::get_settings(&app);
+    validate_provider_exists(&settings, &provider_id)?;
+
+    // On Windows, store in secure storage
+    #[cfg(target_os = "windows")]
+    {
+        crate::secure_keys::set_post_process_api_key(&provider_id, &api_key)
+            .map_err(|e| format!("Failed to store API key: {}", e))?;
+    }
+
+    // On non-Windows, store in JSON settings (original behavior)
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut settings = settings;
+        settings.post_process_api_keys.insert(provider_id, api_key);
+        settings::write_settings(&app, settings);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_post_process_model_setting(
+    app: AppHandle,
+    provider_id: String,
+    model: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    validate_provider_exists(&settings, &provider_id)?;
+    settings.post_process_models.insert(provider_id, model);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    validate_provider_exists(&settings, &provider_id)?;
+    settings.post_process_provider_id = provider_id;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn add_post_process_prompt(
+    app: AppHandle,
+    name: String,
+    prompt: String,
+) -> Result<LLMPrompt, String> {
+    let mut settings = settings::get_settings(&app);
+
+    // Generate unique ID using timestamp and random component
+    let id = format!("prompt_{}", chrono::Utc::now().timestamp_millis());
+
+    let new_prompt = LLMPrompt {
+        id: id.clone(),
+        name,
+        prompt,
+    };
+
+    settings.post_process_prompts.push(new_prompt.clone());
+    settings::write_settings(&app, settings);
+
+    Ok(new_prompt)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn update_post_process_prompt(
+    app: AppHandle,
+    id: String,
+    name: String,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+
+    if let Some(existing_prompt) = settings
+        .post_process_prompts
+        .iter_mut()
+        .find(|p| p.id == id)
+    {
+        existing_prompt.name = name;
+        existing_prompt.prompt = prompt;
+        settings::write_settings(&app, settings);
+        Ok(())
+    } else {
+        Err(format!("Prompt with id '{}' not found", id))
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn delete_post_process_prompt(app: AppHandle, id: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+
+    // Don't allow deleting the last prompt
+    if settings.post_process_prompts.len() <= 1 {
+        return Err("Cannot delete the last prompt".to_string());
+    }
+
+    // Find and remove the prompt
+    let original_len = settings.post_process_prompts.len();
+    settings.post_process_prompts.retain(|p| p.id != id);
+
+    if settings.post_process_prompts.len() == original_len {
+        return Err(format!("Prompt with id '{}' not found", id));
+    }
+
+    // If the deleted prompt was selected, select the first one or None
+    if settings.post_process_selected_prompt_id.as_ref() == Some(&id) {
+        settings.post_process_selected_prompt_id =
+            settings.post_process_prompts.first().map(|p| p.id.clone());
+    }
+
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+// ============================================================================
+// Transcription Profile Management
+// ============================================================================
+
+#[derive(Deserialize, Debug, Clone, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AddTranscriptionProfilePayload {
+    pub name: String,
+    pub language: String,
+    pub translate_to_english: bool,
+    pub system_prompt: String,
+    #[serde(default)]
+    pub stt_prompt_override_enabled: bool,
+    pub push_to_talk: bool,
+    #[serde(default)]
+    pub preview_output_only_enabled: bool,
+    #[serde(default)]
+    pub soniox_language_hints_strict: Option<bool>,
+    pub include_in_cycle: Option<bool>,
+    pub llm_settings: Option<settings::ProfileLlmSettings>,
+    pub soniox_context_general_json: Option<String>,
+    pub soniox_context_text: Option<String>,
+    pub soniox_context_terms: Option<Vec<String>>,
+}
+
+#[derive(Deserialize, Debug, Clone, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateTranscriptionProfilePayload {
+    pub id: String,
+    pub name: String,
+    pub language: String,
+    pub translate_to_english: bool,
+    pub system_prompt: String,
+    pub stt_prompt_override_enabled: bool,
+    pub include_in_cycle: bool,
+    pub push_to_talk: bool,
+    pub preview_output_only_enabled: bool,
+    #[serde(default)]
+    pub soniox_language_hints_strict: Option<bool>,
+    pub llm_settings: settings::ProfileLlmSettings,
+    pub soniox_context_general_json: Option<String>,
+    pub soniox_context_text: Option<String>,
+    pub soniox_context_terms: Option<Vec<String>>,
+}
+
+/// Creates a new transcription profile with its own language/translation settings.
+/// This also creates a corresponding shortcut binding and registers it.
+#[tauri::command]
+#[specta::specta]
+pub fn add_transcription_profile(
+    app: AppHandle,
+    payload: AddTranscriptionProfilePayload,
+) -> Result<settings::TranscriptionProfile, String> {
+    let AddTranscriptionProfilePayload {
+        name,
+        language,
+        translate_to_english,
+        system_prompt,
+        stt_prompt_override_enabled,
+        push_to_talk,
+        preview_output_only_enabled,
+        soniox_language_hints_strict,
+        include_in_cycle,
+        llm_settings,
+        soniox_context_general_json,
+        soniox_context_text,
+        soniox_context_terms,
+    } = payload;
+
+    let mut settings = settings::get_settings(&app);
+
+    // Generate unique ID using timestamp
+    let profile_id = format!("profile_{}", chrono::Utc::now().timestamp_millis());
+    let binding_id = format!("transcribe_{}", profile_id);
+
+    // Create the profile
+    let description = if translate_to_english {
+        format!("{} → English", name)
+    } else {
+        name.clone()
+    };
+
+    // Use provided LLM settings or inherit from global default
+    let (llm_post_process_enabled, llm_prompt_override, llm_model_override) =
+        if let Some(llm) = llm_settings {
+            (llm.enabled, llm.prompt_override, llm.model_override)
+        } else {
+            (settings.post_process_enabled, None, None)
+        };
+
+    let general_json = soniox_context_general_json.unwrap_or_default();
+    let context_text = soniox_context_text.unwrap_or_default();
+    let context_terms = settings::normalize_soniox_terms(&soniox_context_terms.unwrap_or_default());
+    settings::build_soniox_context_from_parts(&general_json, &context_text, &context_terms)?;
+
+    let new_profile = settings::TranscriptionProfile {
+        id: profile_id.clone(),
+        name: name.clone(),
+        language,
+        translate_to_english,
+        description: description.clone(),
+        system_prompt,
+        stt_prompt_override_enabled,
+        include_in_cycle: include_in_cycle.unwrap_or(true), // Include in cycle by default
+        push_to_talk,
+        preview_output_only_enabled,
+        soniox_language_hints_strict,
+        llm_post_process_enabled,
+        llm_prompt_override,
+        llm_model_override,
+        soniox_context_general_json: general_json.trim().to_string(),
+        soniox_context_text: context_text.trim().to_string(),
+        soniox_context_terms: context_terms,
+    };
+
+    // Create a corresponding shortcut binding (no default key assigned)
+    let binding = ShortcutBinding {
+        id: binding_id.clone(),
+        name: name.clone(),
+        description,
+        default_binding: String::new(), // User will set the shortcut
+        current_binding: String::new(),
+    };
+
+    // Add to settings
+    settings.transcription_profiles.push(new_profile.clone());
+    settings.bindings.insert(binding_id, binding);
+    settings::write_settings(&app, settings);
+
+    Ok(new_profile)
+}
+
+/// Updates an existing transcription profile.
+#[tauri::command]
+#[specta::specta]
+pub fn update_transcription_profile(
+    app: AppHandle,
+    payload: UpdateTranscriptionProfilePayload,
+) -> Result<(), String> {
+    let UpdateTranscriptionProfilePayload {
+        id,
+        name,
+        language,
+        translate_to_english,
+        system_prompt,
+        stt_prompt_override_enabled,
+        include_in_cycle,
+        push_to_talk,
+        preview_output_only_enabled,
+        soniox_language_hints_strict,
+        llm_settings,
+        soniox_context_general_json,
+        soniox_context_text,
+        soniox_context_terms,
+    } = payload;
+
+    let mut settings = settings::get_settings(&app);
+
+    // Find and update the profile
+    let profile = settings
+        .transcription_profiles
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or_else(|| format!("Profile with id '{}' not found", id))?;
+
+    let description = if translate_to_english {
+        format!("{} → English", name)
+    } else {
+        name.clone()
+    };
+
+    profile.name = name.clone();
+    profile.language = language;
+    profile.translate_to_english = translate_to_english;
+    profile.description = description.clone();
+    profile.system_prompt = system_prompt;
+    profile.stt_prompt_override_enabled = stt_prompt_override_enabled;
+    profile.include_in_cycle = include_in_cycle;
+    profile.push_to_talk = push_to_talk;
+    profile.preview_output_only_enabled = preview_output_only_enabled;
+    profile.soniox_language_hints_strict = soniox_language_hints_strict;
+    profile.llm_post_process_enabled = llm_settings.enabled;
+    profile.llm_prompt_override = llm_settings.prompt_override;
+    profile.llm_model_override = llm_settings.model_override;
+    let general_json = soniox_context_general_json.unwrap_or_default();
+    let context_text = soniox_context_text.unwrap_or_default();
+    let context_terms = settings::normalize_soniox_terms(&soniox_context_terms.unwrap_or_default());
+    settings::build_soniox_context_from_parts(&general_json, &context_text, &context_terms)?;
+    profile.soniox_context_general_json = general_json.trim().to_string();
+    profile.soniox_context_text = context_text.trim().to_string();
+    profile.soniox_context_terms = context_terms;
+
+    // Update the binding name/description as well
+    let binding_id = format!("transcribe_{}", id);
+    if let Some(binding) = settings.bindings.get_mut(&binding_id) {
+        binding.name = name;
+        binding.description = description;
+    }
+
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Deletes a transcription profile and its associated shortcut binding.
+#[tauri::command]
+#[specta::specta]
+pub fn delete_transcription_profile(app: AppHandle, id: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+
+    // Safety check: prevent deleting a profile that is currently in use
+    // This includes both the globally active profile AND any profile captured
+    // for the current recording session (e.g., via a profile-specific shortcut)
+    let state = app.state::<crate::session_manager::ManagedSessionState>();
+    let session_state = state.lock().expect("Failed to lock session state");
+    let profile_in_use = match &*session_state {
+        crate::session_manager::SessionState::Recording {
+            captured_profile_id,
+            ..
+        } => settings.active_profile_id == id || captured_profile_id.as_ref() == Some(&id),
+        crate::session_manager::SessionState::Processing { .. } => {
+            // During processing, block if it's the active profile
+            // (captured_profile_id is not stored in Processing state)
+            settings.active_profile_id == id
+        }
+        crate::session_manager::SessionState::Idle => false,
+    };
+    drop(session_state); // Release lock before continuing
+
+    if profile_in_use {
+        return Err(
+            "Cannot delete a profile that is currently in use for recording or processing"
+                .to_string(),
+        );
+    }
+
+    // Find and remove the profile
+    let original_len = settings.transcription_profiles.len();
+    settings.transcription_profiles.retain(|p| p.id != id);
+
+    if settings.transcription_profiles.len() == original_len {
+        return Err(format!("Profile with id '{}' not found", id));
+    }
+
+    // If the deleted profile was valid, check if it was active
+    if settings.active_profile_id == id {
+        settings.active_profile_id = "default".to_string();
+    }
+
+    // Unregister and remove the shortcut binding
+    let binding_id = format!("transcribe_{}", id);
+    if let Some(binding) = settings.bindings.remove(&binding_id) {
+        // Only try to unregister if there was an actual shortcut set
+        if !binding.current_binding.is_empty() {
+            let _ = unregister_shortcut(&app, binding);
+        }
+    }
+
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+/// Get the currently active transcription profile ID.
+#[tauri::command]
+#[specta::specta]
+pub fn get_active_profile(app: AppHandle) -> String {
+    let settings = settings::get_settings(&app);
+    settings.active_profile_id.clone()
+}
+
+/// Set the active transcription profile.
+/// Use "default" to revert to global settings.
+#[tauri::command]
+#[specta::specta]
+pub fn set_active_profile(app: AppHandle, id: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+
+    // Validate: must be "default" or an existing profile ID
+    if id != "default" && !settings.transcription_profiles.iter().any(|p| p.id == id) {
+        return Err(format!("Profile '{}' not found", id));
+    }
+
+    settings.active_profile_id = id.clone();
+    settings::write_settings(&app, settings.clone());
+
+    // Show overlay notification if enabled
+    // Skip overlay if recording/processing is active to avoid hiding the recording overlay
+    if settings.profile_switch_overlay_enabled {
+        let show_overlay = {
+            let state = app.state::<crate::session_manager::ManagedSessionState>();
+            let state_guard = state.lock().expect("Failed to lock session state");
+            matches!(*state_guard, crate::session_manager::SessionState::Idle)
+        };
+
+        if show_overlay {
+            let profile_name = if id == "default" {
+                "Default".to_string()
+            } else {
+                settings
+                    .transcription_profiles
+                    .iter()
+                    .find(|p| p.id == id)
+                    .map(|p| p.name.clone())
+                    .unwrap_or_else(|| id.clone())
+            };
+            crate::overlay::show_profile_switch_overlay(&app, &profile_name);
+        }
+    }
+
+    // Emit event for UI sync
+    let _ = app.emit("active-profile-changed", id);
+
+    Ok(())
+}
+
+/// Cycle to the next transcription profile in the rotation.
+/// Only profiles with include_in_cycle=true participate.
+/// "default" profile is always included as the first option.
+#[tauri::command]
+#[specta::specta]
+pub fn cycle_to_next_profile(app: AppHandle) -> Result<String, String> {
+    let settings = settings::get_settings(&app);
+
+    // Build list of cycleable profile IDs: "default" first, then profiles with include_in_cycle=true
+    let mut cycle_ids: Vec<String> = vec!["default".to_string()];
+    for profile in &settings.transcription_profiles {
+        if profile.include_in_cycle {
+            cycle_ids.push(profile.id.clone());
+        }
+    }
+
+    // If only "default" is available (no other profiles in cycle), just ensure we're on default
+    if cycle_ids.len() <= 1 {
+        if settings.active_profile_id != "default" {
+            // Active profile is not in cycle, switch back to default
+            set_active_profile(app, "default".to_string())?;
+            return Ok("default".to_string());
+        }
+        // Already on default and nothing else to cycle to
+        return Ok("default".to_string());
+    }
+
+    // Find current index; if active profile is not in cycle list, start from 0 (default)
+    let current_idx = cycle_ids
+        .iter()
+        .position(|id| id == &settings.active_profile_id)
+        .unwrap_or(0);
+    let next_idx = (current_idx + 1) % cycle_ids.len();
+    let next_id = cycle_ids[next_idx].clone();
+
+    // Use set_active_profile to handle the rest (overlay, events, etc.)
+    set_active_profile(app, next_id.clone())?;
+
+    Ok(next_id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_post_process_models(
+    app: AppHandle,
+    provider_id: String,
+) -> Result<Vec<String>, String> {
+    let settings = settings::get_settings(&app);
+
+    // Find the provider
+    let provider = settings
+        .post_process_providers
+        .iter()
+        .find(|p| p.id == provider_id)
+        .ok_or_else(|| format!("Provider '{}' not found", provider_id))?;
+
+    if provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        {
+            return Ok(vec![APPLE_INTELLIGENCE_DEFAULT_MODEL_ID.to_string()]);
+        }
+
+        #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+        {
+            return Err("Apple Intelligence is only available on Apple silicon Macs running macOS 15 or later.".to_string());
+        }
+    }
+
+    // Get API key - on Windows, use secure storage
+    #[cfg(target_os = "windows")]
+    let api_key = crate::secure_keys::get_post_process_api_key(&provider_id);
+
+    #[cfg(not(target_os = "windows"))]
+    let api_key = settings
+        .post_process_api_keys
+        .get(&provider_id)
+        .cloned()
+        .unwrap_or_default();
+
+    // Skip fetching if no API key for providers that typically need one
+    if api_key.trim().is_empty() && provider.id != "custom" {
+        return Err(format!(
+            "API key is required for {}. Please add an API key to list available models.",
+            provider.label
+        ));
+    }
+
+    crate::llm_client::fetch_models(provider, api_key).await
+}
+
+/// Fetch models for a specific LLM feature.
+/// Uses the proper API key based on the feature's configuration.
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_llm_models(
+    app: AppHandle,
+    feature: settings::LlmFeature,
+) -> Result<Vec<String>, String> {
+    let settings = settings::get_settings(&app);
+
+    // Get the resolved LLM config for this feature
+    let config = settings
+        .llm_config_for(feature)
+        .ok_or_else(|| "No provider configured for this feature".to_string())?;
+
+    // Find the provider details
+    let provider = settings
+        .post_process_providers
+        .iter()
+        .find(|p| p.id == config.provider_id)
+        .ok_or_else(|| format!("Provider '{}' not found", config.provider_id))?;
+
+    if provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        {
+            return Ok(vec![APPLE_INTELLIGENCE_DEFAULT_MODEL_ID.to_string()]);
+        }
+
+        #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+        {
+            return Err("Apple Intelligence is only available on Apple silicon Macs running macOS 15 or later.".to_string());
+        }
+    }
+
+    // Skip fetching if no API key for providers that typically need one
+    if config.api_key.trim().is_empty() && provider.id != "custom" {
+        return Err(format!(
+            "API key is required for {}. Please add an API key to list available models.",
+            provider.label
+        ));
+    }
+
+    crate::llm_client::fetch_models(provider, config.api_key).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_post_process_selected_prompt(app: AppHandle, id: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+
+    // Verify the prompt exists
+    if !settings.post_process_prompts.iter().any(|p| p.id == id) {
+        return Err(format!("Prompt with id '{}' not found", id));
+    }
+
+    settings.post_process_selected_prompt_id = Some(id);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_mute_while_recording_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.mute_while_recording = enabled;
+    settings::write_settings(&app, settings);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_filter_silence_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    // Don't allow recorder reconfiguration while an active capture is in progress.
+    if let Some(audio_mgr) = app.try_state::<Arc<AudioRecordingManager>>() {
+        if audio_mgr.is_recording() {
+            return Err("Cannot change Filter Silence while recording is active".to_string());
+        }
+    }
+
+    let mut settings = settings::get_settings(&app);
+    let previous = settings.filter_silence;
+    settings.filter_silence = enabled;
+    settings::write_settings(&app, settings);
+
+    if let Some(audio_mgr) = app.try_state::<Arc<AudioRecordingManager>>() {
+        // Recording may start between the pre-check and invalidation; rollback to avoid
+        // persisting a setting that could not be safely applied.
+        if !audio_mgr.invalidate_recorder() {
+            let mut rollback = settings::get_settings(&app);
+            rollback.filter_silence = previous;
+            settings::write_settings(&app, rollback);
+            return Err("Cannot change Filter Silence while recording is active".to_string());
+        }
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_system_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_system_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_user_prompt_setting(app: AppHandle, prompt: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_user_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_max_chars_setting(app: AppHandle, max_chars: usize) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_max_chars = max_chars;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_restore_on_error_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_restore_on_error = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_allow_no_selection_setting(
+    app: AppHandle,
+    allowed: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_allow_no_selection = allowed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_no_selection_system_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_no_selection_system_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_no_selection_user_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_no_selection_user_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_allow_quick_tap_setting(
+    app: AppHandle,
+    allowed: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_allow_quick_tap = allowed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_quick_tap_threshold_ms_setting(
+    app: AppHandle,
+    threshold_ms: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_quick_tap_threshold_ms = threshold_ms.clamp(100, 2000);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_quick_tap_system_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_quick_tap_system_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_quick_tap_user_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_quick_tap_user_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_ai_replace_provider(app: AppHandle, provider_id: Option<String>) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    if let Some(ref pid) = provider_id {
+        validate_provider_exists(&settings, pid)?;
+    }
+    settings.ai_replace_provider_id = provider_id;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_api_key_setting(
+    app: AppHandle,
+    provider_id: String,
+    api_key: String,
+) -> Result<(), String> {
+    let settings = settings::get_settings(&app);
+    validate_provider_exists(&settings, &provider_id)?;
+
+    // On Windows, store in secure storage
+    #[cfg(target_os = "windows")]
+    {
+        crate::secure_keys::set_ai_replace_api_key(&provider_id, &api_key)
+            .map_err(|e| format!("Failed to store API key: {}", e))?;
+    }
+
+    // On non-Windows, store in JSON settings (original behavior)
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut settings = settings;
+        settings.ai_replace_api_keys.insert(provider_id, api_key);
+        settings::write_settings(&app, settings);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_model_setting(
+    app: AppHandle,
+    provider_id: String,
+    model: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    validate_provider_exists(&settings, &provider_id)?;
+    settings.ai_replace_models.insert(provider_id, model);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+// ============================================================================
+// Voice Command LLM Settings
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_voice_command_provider(
+    app: AppHandle,
+    provider_id: Option<String>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    if let Some(ref pid) = provider_id {
+        validate_provider_exists(&settings, pid)?;
+    }
+    settings.voice_command_provider_id = provider_id;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_api_key_setting(
+    app: AppHandle,
+    provider_id: String,
+    api_key: String,
+) -> Result<(), String> {
+    let settings = settings::get_settings(&app);
+    validate_provider_exists(&settings, &provider_id)?;
+
+    // On Windows, store in secure storage
+    #[cfg(target_os = "windows")]
+    {
+        crate::secure_keys::set_voice_command_api_key(&provider_id, &api_key)
+            .map_err(|e| format!("Failed to store API key: {}", e))?;
+    }
+
+    // On non-Windows, store in JSON settings
+    #[cfg(not(target_os = "windows"))]
+    {
+        let mut settings = settings;
+        settings.voice_command_api_keys.insert(provider_id, api_key);
+        settings::write_settings(&app, settings);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_model_setting(
+    app: AppHandle,
+    provider_id: String,
+    model: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    validate_provider_exists(&settings, &provider_id)?;
+    settings.voice_command_models.insert(provider_id, model);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_enabled = enabled;
+    sync_feature_shortcut_registration(&app, &settings, "send_to_extension", enabled)?;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_push_to_talk_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_push_to_talk = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_with_selection_system_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_with_selection_system_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_with_selection_user_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_with_selection_user_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_with_selection_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_with_selection_enabled = enabled;
+    sync_feature_shortcut_registration(
+        &app,
+        &settings,
+        "send_to_extension_with_selection",
+        enabled,
+    )?;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_with_selection_push_to_talk_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_with_selection_push_to_talk = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_with_selection_allow_no_voice_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_with_selection_allow_no_voice = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_with_selection_quick_tap_threshold_ms_setting(
+    app: AppHandle,
+    threshold_ms: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_with_selection_quick_tap_threshold_ms = threshold_ms;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_to_extension_with_selection_no_voice_system_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_to_extension_with_selection_no_voice_system_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_ai_replace_selection_push_to_talk_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.ai_replace_selection_push_to_talk = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_voice_command_push_to_talk_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.voice_command_push_to_talk = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_connector_auto_open_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.connector_auto_open_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_connector_auto_open_url_setting(app: AppHandle, url: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.connector_auto_open_url = url;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_connector_port_setting(
+    app: AppHandle,
+    port: u16,
+    connector_manager: State<'_, Arc<crate::managers::connector::ConnectorManager>>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    let previous_port = settings.connector_port;
+
+    // Restart server on new port if it's running
+    if let Err(change_err) = connector_manager.restart_on_port(port) {
+        // Best-effort rollback so a failed port change does not leave connector down.
+        if previous_port != port {
+            if let Err(rollback_err) = connector_manager.restart_on_port(previous_port) {
+                error!(
+                    "Failed to rollback connector port from {} to {}: {}",
+                    port, previous_port, rollback_err
+                );
+                return Err(format!(
+                    "{} (rollback to port {} failed: {})",
+                    change_err, previous_port, rollback_err
+                ));
+            }
+        }
+        return Err(change_err);
+    }
+
+    settings.connector_port = port;
+    settings::write_settings(&app, settings);
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_connector_password_setting(app: AppHandle, password: String) -> Result<(), String> {
+    let trimmed = password.trim().to_string();
+    if trimmed.is_empty() {
+        return Err("Connector password cannot be empty".to_string());
+    }
+
+    let mut settings = settings::get_settings(&app);
+
+    // If setting to the same password, nothing to do
+    if settings.connector_password == trimmed {
+        return Ok(());
+    }
+
+    // Use two-phase commit: set new password as pending, keep old one valid
+    // Extension will receive passwordUpdate, save it, send ack, then it's committed
+    // This prevents extension from getting locked out during password change
+    log::info!("User changing connector password - using two-phase commit");
+    settings.connector_pending_password = Some(trimmed);
+    settings.connector_password_user_set = true;
+    // Note: connector_password stays as OLD password until extension acks
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_capture_command_setting(
+    app: AppHandle,
+    command: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_capture_command = command;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_capture_method_setting(
+    app: AppHandle,
+    method: settings::ScreenshotCaptureMethod,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_capture_method = method;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_native_region_capture_mode_setting(
+    app: AppHandle,
+    mode: settings::NativeRegionCaptureMode,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.native_region_capture_mode = mode;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_folder_setting(app: AppHandle, folder: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_folder = folder;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_require_recent_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_require_recent = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_timeout_seconds_setting(
+    app: AppHandle,
+    seconds: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_timeout_seconds = seconds;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_include_subfolders_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_include_subfolders = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_allow_no_voice_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_allow_no_voice = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_no_voice_default_prompt_setting(
+    app: AppHandle,
+    prompt: String,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_no_voice_default_prompt = prompt;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_screenshot_quick_tap_threshold_ms_setting(
+    app: AppHandle,
+    threshold_ms: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.screenshot_quick_tap_threshold_ms = threshold_ms;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_screenshot_to_extension_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_screenshot_to_extension_enabled = enabled;
+    sync_feature_shortcut_registration(&app, &settings, "send_screenshot_to_extension", enabled)?;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_send_screenshot_to_extension_push_to_talk_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.send_screenshot_to_extension_push_to_talk = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_app_language_setting(app: AppHandle, language: String) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.app_language = language.clone();
+    settings::write_settings(&app, settings);
+
+    // Refresh the tray menu with the new language
+    tray::update_tray_menu(&app, &tray::TrayIconState::Idle, Some(&language));
+
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_show_tray_icon_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.show_tray_icon = enabled;
+    settings::write_settings(&app, settings);
+
+    tray::set_tray_visibility(&app, enabled);
+
+    Ok(())
+}
+
+// ============================================================================
+// Shortcut Engine Settings
+// ============================================================================
+
+/// Get the currently active (running) shortcut engine.
+/// This returns the engine that was selected at app startup, not the configured one.
+/// On Windows, reads from app state. On other platforms, always returns Tauri.
+#[tauri::command]
+#[specta::specta]
+pub fn get_current_shortcut_engine(app: AppHandle) -> ShortcutEngine {
+    #[cfg(target_os = "windows")]
+    {
+        // Read from state (the actual running engine), not settings (which may have changed)
+        if let Some(active_engine_state) = app.try_state::<ActiveShortcutEngine>() {
+            if let Ok(engine) = active_engine_state.lock() {
+                return *engine;
+            }
+        }
+        // Fallback to settings if state not available (shouldn't happen)
+        let settings = settings::get_settings(&app);
+        settings.shortcut_engine
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        ShortcutEngine::Tauri
+    }
+}
+
+/// Set the shortcut engine setting (requires app restart to take effect).
+/// On non-Windows platforms, this is a no-op.
+#[tauri::command]
+#[specta::specta]
+pub fn set_shortcut_engine_setting(app: AppHandle, engine: ShortcutEngine) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut settings = settings::get_settings(&app);
+        let old_engine = settings.shortcut_engine;
+
+        // If no change, return early
+        if old_engine == engine {
+            return Ok(());
+        }
+
+        info!(
+            "Setting shortcut engine to {:?} (was {:?}) - requires restart",
+            engine, old_engine
+        );
+
+        settings.shortcut_engine = engine;
+
+        // When switching to Tauri engine, clear any incompatible bindings
+        // so they show as "Click to set" instead of appearing valid but not working
+        if engine == ShortcutEngine::Tauri {
+            for binding in settings.bindings.values_mut() {
+                if !binding.current_binding.is_empty()
+                    && !is_shortcut_tauri_compatible(&binding.current_binding)
+                {
+                    warn!(
+                        "Clearing incompatible binding '{}' (was: {})",
+                        binding.id, binding.current_binding
+                    );
+                    binding.current_binding = String::new();
+                }
+            }
+        }
+
+        settings::write_settings(&app, settings);
+
+        // Emit event to notify frontend of the change
+        let _ = app.emit(
+            "settings-changed",
+            serde_json::json!({
+                "setting": "shortcut_engine",
+                "value": engine,
+                "requires_restart": true
+            }),
+        );
+
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        let _ = engine;
+        Err("Shortcut engine selection is only available on Windows".to_string())
+    }
+}
+
+/// Get the list of shortcuts that are incompatible with the Tauri engine.
+/// Used by the UI to show which shortcuts will be disabled when switching to Tauri.
+/// On non-Windows platforms, returns an empty list.
+#[tauri::command]
+#[specta::specta]
+pub fn get_tauri_incompatible_shortcuts(app: AppHandle) -> Vec<ShortcutBinding> {
+    #[cfg(target_os = "windows")]
+    {
+        let settings = settings::get_settings(&app);
+        settings
+            .bindings
+            .values()
+            .filter(|b| {
+                !b.current_binding.is_empty() && !is_shortcut_tauri_compatible(&b.current_binding)
+            })
+            .cloned()
+            .collect()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Vec::new()
+    }
+}
+
+/// Validate that a shortcut has valid structure.
+/// Empty string is allowed and means "unbound".
+/// On Windows, modifier-only shortcuts (like Ctrl+Alt) are allowed via rdev.
+/// On other platforms, tauri-plugin-global-shortcut requires a main key.
+fn validate_shortcut_string(raw: &str) -> Result<(), String> {
+    if raw.trim().is_empty() {
+        return Ok(());
+    }
+
+    // On Windows, we use rdev which supports modifier-only shortcuts
+    #[cfg(target_os = "windows")]
+    {
+        // Just check it's not empty - rdev can handle modifier-only
+        Ok(())
+    }
+
+    // On other platforms, require a main key for tauri-plugin compatibility
+    #[cfg(not(target_os = "windows"))]
+    {
+        let normalized = normalize_shortcut_binding(raw);
+        let modifiers = [
+            "ctrl", "control", "shift", "alt", "option", "meta", "command", "cmd", "super", "win",
+            "windows",
+        ];
+        let has_non_modifier = normalized
+            .split('+')
+            .any(|part| !modifiers.contains(&part.trim().to_lowercase().as_str()));
+
+        if has_non_modifier {
+            Ok(())
+        } else {
+            Err("Shortcut must include a main key (letter, number, F-key, etc.) in addition to modifiers".into())
+        }
+    }
+}
+
+/// Temporarily unregister a binding while the user is editing it in the UI.
+/// This avoids firing the action while keys are being recorded.
+#[tauri::command]
+#[specta::specta]
+pub fn suspend_binding(app: AppHandle, id: String) -> Result<(), String> {
+    if let Some(b) = settings::get_bindings(&app).get(&id).cloned() {
+        if let Err(e) = unregister_shortcut(&app, b) {
+            error!("suspend_binding error for id '{}': {}", id, e);
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// Re-register the binding after the user has finished editing.
+#[tauri::command]
+#[specta::specta]
+pub fn resume_binding(app: AppHandle, id: String) -> Result<(), String> {
+    if let Some(b) = settings::get_bindings(&app).get(&id).cloned() {
+        if let Err(e) = register_shortcut(&app, b) {
+            error!("resume_binding error for id '{}': {}", id, e);
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+pub fn register_cancel_shortcut(app: &AppHandle) {
+    // Cancel shortcut is disabled on Linux due to instability with dynamic shortcut registration
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app;
+        return;
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Some(cancel_binding) = get_settings(&app_clone).bindings.get("cancel").cloned() {
+                if let Err(e) = register_shortcut(&app_clone, cancel_binding) {
+                    eprintln!("Failed to register cancel shortcut: {}", e);
+                }
+            }
+        });
+    }
+}
+
+pub fn unregister_cancel_shortcut(app: &AppHandle) {
+    // Cancel shortcut is disabled on Linux due to instability with dynamic shortcut registration
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app;
+        return;
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Some(cancel_binding) = get_settings(&app_clone).bindings.get("cancel").cloned() {
+                // We ignore errors here as it might already be unregistered
+                let _ = unregister_shortcut(&app_clone, cancel_binding);
+            }
+        });
+    }
+}
+
+pub fn register_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    if binding.current_binding.trim().is_empty() {
+        return Ok(());
+    }
+
+    let settings = get_settings(app);
+
+    // On Windows, check the shortcut_engine setting to decide which engine to use
+    #[cfg(target_os = "windows")]
+    {
+        match settings.shortcut_engine {
+            ShortcutEngine::Tauri => {
+                // Check if the shortcut is compatible with Tauri engine
+                if !is_shortcut_tauri_compatible(&binding.current_binding) {
+                    // Return error - incompatible shortcuts are not allowed in Tauri mode
+                    let error_msg = format!(
+                        "Shortcut '{}' is not compatible with Tauri engine. To use CapsLock, NumLock, ScrollLock, Pause, or modifier-only shortcuts, switch to the rdev engine in Settings → Debug → Experimental Features.",
+                        binding.current_binding
+                    );
+                    warn!("{}", error_msg);
+                    return Err(error_msg);
+                }
+                register_shortcut_tauri(app, binding)
+            }
+            ShortcutEngine::Rdev => register_shortcut_via_rdev(app, binding),
+        }
+    }
+
+    // On other platforms, use tauri-plugin-global-shortcut with rdev fallback
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = settings; // suppress unused warning
+        register_shortcut_tauri(app, binding)
+    }
+}
+
+/// Check if a shortcut string is compatible with tauri-plugin-global-shortcut.
+/// Returns false for keys that only rdev supports (Caps Lock, Num Lock, modifier-only, etc.)
+pub fn is_shortcut_tauri_compatible(shortcut: &str) -> bool {
+    let normalized = normalize_shortcut_binding(shortcut);
+    let parts: Vec<&str> = normalized.split('+').map(|s| s.trim()).collect();
+
+    // Keys that only rdev supports
+    let rdev_only_keys = [
+        "capslock",
+        "caps_lock",
+        "caps",
+        "numlock",
+        "num_lock",
+        "scrolllock",
+        "scroll_lock",
+        "pause",
+    ];
+
+    // Check if any part is an rdev-only key
+    for part in &parts {
+        if rdev_only_keys.contains(part) {
+            return false;
+        }
+    }
+
+    // Check for modifier-only shortcuts (no main key)
+    let modifiers = [
+        "ctrl", "control", "shift", "alt", "option", "meta", "command", "cmd", "super", "win",
+        "windows",
+    ];
+    let has_non_modifier = parts.iter().any(|part| !modifiers.contains(part));
+
+    if !has_non_modifier {
+        // Modifier-only shortcut - not supported by Tauri
+        return false;
+    }
+
+    // Try to parse with tauri-plugin to verify
+    normalized.parse::<Shortcut>().is_ok()
+}
+
+fn normalize_shortcut_binding(raw: &str) -> String {
+    let mut normalized = raw.trim().to_lowercase();
+    // Legacy frontend token used "numpad +" which collides with '+' as the delimiter.
+    normalized = normalized.replace("numpad +", "numadd");
+    normalized.replace("numpad+", "numadd")
+}
+
+/// Register shortcut via tauri-plugin-global-shortcut (used on macOS/Linux, and Windows when Tauri engine selected)
+fn register_shortcut_tauri(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    // Try to parse shortcut for tauri-plugin-global-shortcut
+    let shortcut_result = binding.current_binding.parse::<Shortcut>();
+
+    // If tauri-plugin can't parse it, try rdev instead
+    if shortcut_result.is_err() {
+        info!(
+            "Shortcut '{}' not supported by tauri-plugin, trying rdev fallback",
+            binding.current_binding
+        );
+        return register_shortcut_via_rdev(app, binding);
+    }
+
+    let shortcut = shortcut_result.unwrap();
+
+    // Check if already registered with rdev
+    if let Some(rdev_set) = app.try_state::<RdevShortcutsSet>() {
+        let rdev_shortcuts = rdev_set.lock().expect("Failed to lock rdev shortcuts");
+        if rdev_shortcuts.contains(&binding.id) {
+            let error_msg = format!("Shortcut '{}' is already registered via rdev", binding.id);
+            warn!("{}", error_msg);
+            return Err(error_msg);
+        }
+    }
+
+    // Prevent duplicate registrations that would silently shadow one another
+    if app.global_shortcut().is_registered(shortcut) {
+        let error_msg = format!("Shortcut '{}' is already in use", binding.current_binding);
+        warn!("_register_shortcut duplicate error: {}", error_msg);
+        return Err(error_msg);
+    }
+
+    // Clone binding.id for use in the closure
+    let binding_id_for_closure = binding.id.clone();
+
+    app.global_shortcut()
+        .on_shortcut(shortcut, move |ah, scut, event| {
+            if scut == &shortcut {
+                let shortcut_string = scut.into_string();
+                let settings = get_settings(ah);
+
+                // Look up action - for profile-based bindings (transcribe_profile_xxx),
+                // fall back to the "transcribe" action
+                let action = ACTION_MAP.get(&binding_id_for_closure).or_else(|| {
+                    if binding_id_for_closure.starts_with("transcribe_") {
+                        ACTION_MAP.get("transcribe")
+                    } else {
+                        None
+                    }
+                });
+
+                if let Some(action) = action {
+                    if binding_id_for_closure == "cancel" {
+                        let audio_manager = ah.state::<Arc<AudioRecordingManager>>();
+                        if audio_manager.is_recording() && event.state == ShortcutState::Pressed {
+                            action.start(ah, &binding_id_for_closure, &shortcut_string);
+                        }
+                        return;
+                    }
+
+                    // Skip actions that are feature-disabled.
+                    if !is_binding_enabled_for_settings(&settings, &binding_id_for_closure) {
+                        log::debug!(
+                            "Action '{}' is disabled, ignoring shortcut press",
+                            binding_id_for_closure
+                        );
+                        return;
+                    }
+
+                    // Determine push-to-talk setting based on binding
+                    let use_push_to_talk = match binding_id_for_closure.as_str() {
+                        "send_to_extension" => settings.send_to_extension_push_to_talk,
+                        "send_to_extension_with_selection" => settings.send_to_extension_with_selection_push_to_talk,
+                        "ai_replace_selection" => settings.ai_replace_selection_push_to_talk,
+                        "send_screenshot_to_extension" => settings.send_screenshot_to_extension_push_to_talk,
+                        "voice_command" => settings.voice_command_push_to_talk,
+                        "transcribe" => {
+                            // Use active profile's PTT setting, or global if "default"
+                            if settings.active_profile_id == "default" {
+                                settings.push_to_talk
+                            } else {
+                                settings
+                                    .transcription_profile(&settings.active_profile_id)
+                                    .map(|p| p.push_to_talk)
+                                    .unwrap_or(settings.push_to_talk)
+                            }
+                        }
+                        id if id.starts_with("transcribe_") => {
+                            // Profile-specific shortcut: use that profile's PTT
+                            settings
+                                .transcription_profile_by_binding(id)
+                                .map(|p| p.push_to_talk)
+                                .unwrap_or(settings.push_to_talk)
+                        }
+                        _ => settings.push_to_talk,
+                    };
+
+                    // Handle instant actions first - they fire on every press
+                    // without any toggle state management
+                    if action.is_instant() {
+                        let should_fire = if action.instant_fire_on_release() {
+                            event.state == ShortcutState::Released
+                        } else {
+                            event.state == ShortcutState::Pressed
+                        };
+
+                        if should_fire {
+                            action.start(ah, &binding_id_for_closure, &shortcut_string);
+                        }
+                        // Instant actions don't need stop() on release
+                        return;
+                    }
+
+                    if use_push_to_talk {
+                        if event.state == ShortcutState::Pressed {
+                            action.start(ah, &binding_id_for_closure, &shortcut_string);
+                        } else if event.state == ShortcutState::Released {
+                            action.stop(ah, &binding_id_for_closure, &shortcut_string);
+                        }
+                    } else {
+                        // Toggle mode: toggle on press only
+                        if event.state == ShortcutState::Pressed {
+                            // Determine action and update state while holding the lock,
+                            // but RELEASE the lock before calling the action to avoid deadlocks.
+                            // (Actions may need to acquire the lock themselves, e.g., cancel_current_operation)
+                            let should_start: bool;
+                            {
+                                let toggle_state_manager = ah.state::<ManagedToggleState>();
+                                let mut states = toggle_state_manager
+                                    .lock()
+                                    .expect("Failed to lock toggle state manager");
+
+                                let is_currently_active = states
+                                    .active_toggles
+                                    .entry(binding_id_for_closure.clone())
+                                    .or_insert(false);
+
+                                should_start = !*is_currently_active;
+                                *is_currently_active = should_start;
+                            } // Lock released here
+
+                            // Now call the action without holding the lock
+                            if should_start {
+                                action.start(ah, &binding_id_for_closure, &shortcut_string);
+                            } else {
+                                action.stop(ah, &binding_id_for_closure, &shortcut_string);
+                            }
+                        }
+                    }
+                } else {
+                    warn!(
+                        "No action defined in ACTION_MAP for shortcut ID '{}'. Shortcut: '{}', State: {:?}",
+                        binding_id_for_closure, shortcut_string, event.state
+                    );
+                }
+            }
+        })
+        .map_err(|e| {
+            let error_msg = format!("Couldn't register shortcut '{}': {}", binding.current_binding, e);
+            error!("_register_shortcut registration error: {}", error_msg);
+            error_msg
+        })?;
+
+    Ok(())
+}
+
+pub fn unregister_shortcut(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    // Check if this is an rdev shortcut first
+    if let Some(rdev_set) = app.try_state::<RdevShortcutsSet>() {
+        let mut rdev_shortcuts = rdev_set.lock().expect("Failed to lock rdev shortcuts");
+        if rdev_shortcuts.contains(&binding.id) {
+            // Unregister from rdev
+            return unregister_shortcut_via_rdev(app, &binding.id, &mut rdev_shortcuts);
+        }
+    }
+
+    // If not found in rdev set, try tauri-plugin-global-shortcut
+    // This now correctly handles both Windows (Tauri engine) and other platforms
+    if binding.current_binding.is_empty() {
+        return Ok(());
+    }
+
+    let shortcut = match binding.current_binding.parse::<Shortcut>() {
+        Ok(s) => s,
+        Err(e) => {
+            let error_msg = format!(
+                "Failed to parse shortcut '{}' for unregistration: {}",
+                binding.current_binding, e
+            );
+            error!("_unregister_shortcut parse error: {}", error_msg);
+            return Err(error_msg);
+        }
+    };
+
+    app.global_shortcut().unregister(shortcut).map_err(|e| {
+        let error_msg = format!(
+            "Failed to unregister shortcut '{}': {}",
+            binding.current_binding, e
+        );
+        error!("_unregister_shortcut error: {}", error_msg);
+        error_msg
+    })?;
+
+    Ok(())
+}
+
+/// Register a shortcut via rdev (for keys like Caps Lock that tauri doesn't support)
+fn register_shortcut_via_rdev(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    let key_listener_state = app
+        .try_state::<KeyListenerState>()
+        .ok_or_else(|| "KeyListenerState not found - rdev shortcuts not available".to_string())?;
+
+    let rdev_set = app
+        .try_state::<RdevShortcutsSet>()
+        .ok_or_else(|| "RdevShortcutsSet not found".to_string())?;
+
+    // Check if already registered
+    {
+        let rdev_shortcuts = rdev_set.lock().expect("Failed to lock rdev shortcuts");
+        if rdev_shortcuts.contains(&binding.id) {
+            let error_msg = format!("Shortcut '{}' is already registered via rdev", binding.id);
+            warn!("{}", error_msg);
+            return Err(error_msg);
+        }
+    }
+
+    // Register with the key listener manager
+    let manager = key_listener_state.manager.clone();
+    let id = binding.id.clone();
+    let current_binding = binding.current_binding.clone();
+
+    // Use block_on since we're in sync context
+    futures::executor::block_on(async {
+        manager.register_shortcut(id.clone(), current_binding).await
+    })?;
+
+    // Track that this shortcut is registered via rdev
+    {
+        let mut rdev_shortcuts = rdev_set.lock().expect("Failed to lock rdev shortcuts");
+        rdev_shortcuts.insert(binding.id.clone());
+    }
+
+    info!(
+        "Registered shortcut '{}' via rdev: {}",
+        binding.id, binding.current_binding
+    );
+    Ok(())
+}
+
+/// Unregister a shortcut from rdev
+fn unregister_shortcut_via_rdev(
+    app: &AppHandle,
+    id: &str,
+    rdev_shortcuts: &mut HashSet<String>,
+) -> Result<(), String> {
+    let key_listener_state = app
+        .try_state::<KeyListenerState>()
+        .ok_or_else(|| "KeyListenerState not found".to_string())?;
+
+    let manager = key_listener_state.manager.clone();
+    let id_owned = id.to_string();
+
+    futures::executor::block_on(async { manager.unregister_shortcut(&id_owned).await })?;
+
+    rdev_shortcuts.remove(id);
+    info!("Unregistered shortcut '{}' from rdev", id);
+    Ok(())
+}
+
+// ============================================================================
+// Text Replacement Settings
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacements_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacements_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacements_setting(
+    app: AppHandle,
+    replacements: Vec<settings::TextReplacement>,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacements = replacements;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacements_before_llm_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacements_before_llm = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_filler_word_filter_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.filler_word_filter_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_zero_width_filter_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.zero_width_filter_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacement_decapitalize_after_edit_key_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacement_decapitalize_after_edit_key_enabled = enabled;
+    settings::write_settings(&app, settings.clone());
+    sync_decapitalize_monitor_shortcut(&app, &settings)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacement_decapitalize_after_edit_key_setting(
+    app: AppHandle,
+    key: String,
+) -> Result<(), String> {
+    let normalized_key = normalize_shortcut_binding(&key);
+    if normalized_key.is_empty() {
+        return Err("Monitored key cannot be empty".to_string());
+    }
+
+    crate::managers::key_listener::parse_shortcut_string(&normalized_key)?;
+
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacement_decapitalize_after_edit_key = normalized_key;
+    settings::write_settings(&app, settings.clone());
+    sync_decapitalize_monitor_shortcut(&app, &settings)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacement_decapitalize_after_edit_secondary_key_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacement_decapitalize_after_edit_secondary_key_enabled = enabled;
+    settings::write_settings(&app, settings.clone());
+    sync_decapitalize_monitor_shortcut(&app, &settings)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacement_decapitalize_after_edit_secondary_key_setting(
+    app: AppHandle,
+    key: String,
+) -> Result<(), String> {
+    let normalized_key = normalize_shortcut_binding(&key);
+    if normalized_key.is_empty() {
+        return Err("Secondary monitored key cannot be empty".to_string());
+    }
+
+    crate::managers::key_listener::parse_shortcut_string(&normalized_key)?;
+
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacement_decapitalize_after_edit_secondary_key = normalized_key;
+    settings::write_settings(&app, settings.clone());
+    sync_decapitalize_monitor_shortcut(&app, &settings)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn get_text_replacement_decapitalize_overlay_state(
+    app: AppHandle,
+) -> DecapitalizeOverlayStateResponse {
+    let settings = settings::get_settings(&app);
+    let eligible = settings.text_replacement_decapitalize_after_edit_key_enabled
+        && settings.transcription_provider == TranscriptionProvider::RemoteSoniox
+        && settings.soniox_live_enabled;
+    let armed = eligible && crate::text_replacement_decapitalize::is_realtime_trigger_armed_now();
+
+    DecapitalizeOverlayStateResponse {
+        decapitalize_eligible: eligible,
+        decapitalize_armed: armed,
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacement_decapitalize_timeout_ms_setting(
+    app: AppHandle,
+    timeout_ms: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacement_decapitalize_timeout_ms = clamp_decapitalize_timeout_ms(timeout_ms);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_text_replacement_decapitalize_standard_post_recording_monitor_ms_setting(
+    app: AppHandle,
+    timeout_ms: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.text_replacement_decapitalize_standard_post_recording_monitor_ms =
+        clamp_decapitalize_standard_post_monitor_ms(timeout_ms);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_output_whitespace_leading_mode_setting(
+    app: AppHandle,
+    mode: OutputWhitespaceMode,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.output_whitespace_leading_mode = mode;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_output_whitespace_trailing_mode_setting(
+    app: AppHandle,
+    mode: OutputWhitespaceMode,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.output_whitespace_trailing_mode = mode;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+// ============================================================================
+// UI State Settings
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_sidebar_pinned_setting(app: AppHandle, pinned: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.sidebar_pinned = pinned;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_sidebar_width_setting(app: AppHandle, width: u32) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.sidebar_width = width.clamp(250, 600);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+// ============================================================================
+// Recording Auto-Stop Settings
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_recording_auto_stop_enabled_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.recording_auto_stop_enabled = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_recording_auto_stop_timeout_seconds_setting(
+    app: AppHandle,
+    seconds: u32,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.recording_auto_stop_timeout_seconds = seconds.clamp(10, 7200);
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_recording_auto_stop_paste_setting(app: AppHandle, paste: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.recording_auto_stop_paste = paste;
+    settings::write_settings(&app, settings);
+    Ok(())
+}

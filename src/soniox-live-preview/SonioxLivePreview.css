@@ -1,0 +1,136 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: transparent;
+  font-family: "Segoe UI", "Noto Sans", sans-serif;
+}
+
+.soniox-live-preview-root {
+  --slp-bg-top: rgba(26, 26, 26, 0.88);
+  --slp-bg-bottom: rgba(18, 18, 18, 0.88);
+  --slp-border-color: rgba(255, 77, 141, 0.45);
+  --slp-shadow-color: rgba(255, 77, 141, 0.2);
+  --slp-final-color: rgba(245, 245, 245, 1);
+  --slp-interim-color: rgba(245, 245, 245, 0.58);
+  --slp-empty-color: rgba(160, 160, 160, 1);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--slp-border-color);
+  background: linear-gradient(180deg, var(--slp-bg-top), var(--slp-bg-bottom));
+  color: var(--slp-final-color);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+    0 0 24px var(--slp-shadow-color);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.soniox-live-preview-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--slp-final-color);
+  font-size: 11px;
+  line-height: 1;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+
+.soniox-live-preview-close:hover {
+  background: rgba(255, 77, 141, 0.2);
+}
+
+.soniox-live-preview-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 19px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.soniox-live-preview-final {
+  color: var(--slp-final-color);
+}
+
+.soniox-live-preview-interim {
+  color: var(--slp-interim-color);
+}
+
+.soniox-live-preview-empty {
+  color: var(--slp-empty-color);
+}
+
+.soniox-live-preview-error {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #ffb3c8;
+  border: 1px solid rgba(255, 77, 141, 0.35);
+  border-radius: 8px;
+  background: rgba(80, 12, 36, 0.35);
+  padding: 6px 8px;
+}
+
+.soniox-live-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.soniox-live-preview-action-button {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(15, 15, 15, 0.4);
+  color: var(--slp-final-color);
+  border-radius: 8px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.soniox-live-preview-action-button:hover:not(:disabled) {
+  border-color: rgba(255, 77, 141, 0.55);
+  background: rgba(255, 77, 141, 0.15);
+}
+
+.soniox-live-preview-action-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.soniox-live-preview-action-button-primary {
+  background: rgba(255, 77, 141, 0.24);
+  border-color: rgba(255, 77, 141, 0.58);
+}
+
+.soniox-live-preview-action-button-primary:hover:not(:disabled) {
+  background: rgba(255, 77, 141, 0.34);
+}

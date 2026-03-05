@@ -1,0 +1,328 @@
+/* Command Confirmation Overlay Styles */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+}
+
+.command-confirm-container {
+  background: rgba(18, 18, 18, 0.95);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 20px;
+  width: calc(100% - 32px);
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  animation: slideIn 0.2s ease-out;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.command-confirm-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.command-confirm-icon {
+  width: 24px;
+  height: 24px;
+  color: #ffd700;
+}
+
+.command-confirm-title {
+  color: #f5f5f5;
+  font-size: 14px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.command-confirm-source {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: rgba(255, 215, 0, 0.15);
+  color: #ffd700;
+  font-weight: 500;
+}
+
+.command-confirm-source.llm {
+  background: rgba(138, 43, 226, 0.15);
+  color: #b388ff;
+}
+
+.command-confirm-close {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #666;
+  transition: all 0.15s ease;
+  margin-left: 8px;
+}
+
+.command-confirm-close:hover {
+  background: rgba(244, 67, 54, 0.15);
+  color: #e57373;
+}
+
+.command-confirm-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.command-confirm-spoken {
+  color: #888;
+  font-size: 12px;
+  margin-bottom: 12px;
+  font-style: italic;
+}
+
+.command-confirm-code {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
+  font-size: 13px;
+  color: #4fc3f7;
+  line-height: 1.5;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.command-confirm-edit-area {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(138, 43, 226, 0.5);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
+  font-size: 13px;
+  color: #4fc3f7;
+  line-height: 1.5;
+  margin-bottom: 16px;
+  width: 100%;
+  min-height: 80px;
+  resize: vertical;
+  outline: none;
+}
+
+.command-confirm-edit-area:focus {
+  border-color: #b388ff;
+}
+
+.command-confirm-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.command-confirm-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s ease;
+}
+
+.command-confirm-btn:active {
+  transform: scale(0.96);
+}
+
+.command-confirm-btn.run {
+  background: linear-gradient(135deg, #4caf50 0%, #43a047 100%);
+  color: white;
+  box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+}
+
+.command-confirm-btn.run:hover {
+  background: linear-gradient(135deg, #66bb6a 0%, #4caf50 100%);
+  box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4);
+}
+
+.command-confirm-btn.run.enter-primed {
+  background: linear-gradient(135deg, #66bb6a 0%, #4caf50 100%);
+  box-shadow: 0 0 12px rgba(76, 175, 80, 0.6);
+  animation: enterPrimedPulse 0.4s ease-in-out;
+}
+
+@keyframes enterPrimedPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+.command-confirm-btn.edit {
+  background: rgba(138, 43, 226, 0.2);
+  color: #b388ff;
+  border: 1px solid rgba(138, 43, 226, 0.4);
+}
+
+.command-confirm-btn.edit:hover {
+  background: rgba(138, 43, 226, 0.3);
+}
+
+.command-confirm-btn.cancel {
+  background: rgba(255, 255, 255, 0.08);
+  color: #999;
+}
+
+.command-confirm-btn.cancel:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ccc;
+}
+
+.command-confirm-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Status messages */
+.command-confirm-status {
+  font-size: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-top: 12px;
+  text-align: left;
+  min-height: 0;
+  flex-shrink: 1;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: "Consolas", "Monaco", "Courier New", monospace;
+}
+
+.command-confirm-status.success {
+  background: rgba(76, 175, 80, 0.15);
+  color: #81c784;
+}
+
+.command-confirm-status.error {
+  background: rgba(244, 67, 54, 0.15);
+  color: #e57373;
+}
+
+/* Status container with copy button */
+.command-confirm-status-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.command-confirm-status-container .command-confirm-status {
+  margin-top: 0;
+  flex: 1;
+  min-height: 0;
+}
+
+.command-confirm-btn.copy {
+  align-self: flex-end;
+  background: rgba(100, 181, 246, 0.15);
+  color: #64b5f6;
+  border: 1px solid rgba(100, 181, 246, 0.3);
+  padding: 8px 14px;
+  flex-shrink: 0;
+}
+
+.command-confirm-btn.copy:hover {
+  background: rgba(100, 181, 246, 0.25);
+}
+
+/* Auto-run progress bar */
+.auto-run-progress-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 16px 16px 0 0;
+  overflow: hidden;
+}
+
+.auto-run-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #4caf50 0%, #66bb6a 100%);
+  transition: width 50ms linear;
+  border-radius: 16px 0 0 0;
+}
+
+.auto-run-progress-bar.paused {
+  background: linear-gradient(90deg, #ff9800 0%, #ffb74d 100%);
+  animation: pausePulse 1s ease-in-out infinite;
+}
+
+@keyframes pausePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.auto-run-paused-text {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  font-size: 10px;
+  color: #ff9800;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.command-confirm-container.paused {
+  border-color: rgba(255, 152, 0, 0.3);
+}
+
+/* Make container position relative for progress bar */
+.command-confirm-container {
+  position: relative;
+}

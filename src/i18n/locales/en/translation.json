@@ -1,0 +1,1960 @@
+{
+  "tray": {
+    "settings": "Settings...",
+    "checkUpdates": "Check for Updates...",
+    "copyLastTranscript": "Copy Last Transcript",
+    "unloadModel": "Unload Model",
+    "quit": "Quit",
+    "cancel": "Cancel"
+  },
+  "sidebar": {
+    "general": "Speech / Mic",
+    "models": "Models",
+    "advanced": "Advanced",
+    "postProcessing": "LLM Post Processing",
+    "aiReplace": "AI Replace",
+    "voiceCommands": "Voice Commands",
+    "browserConnector": "Connector",
+    "transcribeFile": "Transcribe File",
+    "textReplacement": "Text Processing",
+    "audioProcessing": "Speech Processing",
+    "userInterface": "User Interface",
+    "history": "History",
+    "debug": "Debug",
+    "about": "About"
+  },
+  "hotkeySidebar": {
+    "title": "Hotkeys",
+    "pinSidebar": "Pin sidebar open",
+    "unpinSidebar": "Unpin sidebar",
+    "openSidebar": "Open hotkey sidebar",
+    "closeSidebar": "Close hotkey sidebar",
+    "configureHint": "Configure in Settings",
+    "newcomer": {
+      "title": "New here?",
+      "message": "Open the all key mappings menu to see every shortcut and quickly learn what AivoRelay can do."
+    },
+    "categories": {
+      "recording": "Recording",
+      "actions": "Actions",
+      "profiles": "Profiles"
+    }
+  },
+  "audioProcessing": {
+    "title": "Speech Processing",
+    "description": "Configure voice activity detection and speech artifact filtering.",
+    "sonioxRealtimeBypassWarning": "Soniox realtime mode ignores Filter Silence and Voice Detection Sensitivity.",
+    "fillerFilter": "Remove Filler Words",
+    "fillerFilterDescription": "Automatically remove 'uh', 'um', 'hmm' and similar filler words from transcriptions.",
+    "fillerHelpTitle": "Tell me more about filler word removal",
+    "whatItDoes": "What it does",
+    "fillerExplanation": "This feature automatically removes common filler words and speech artifacts from your transcriptions:",
+    "fillerWords": "Filler words:",
+    "hallucinations": "Hallucinations:",
+    "stutters": "Stutters:",
+    "howItWorksTitle": "How it works (technical)",
+    "howItWorksIntro": "The filter applies several regex patterns in sequence:",
+    "regexTagBlock": "Removes XML-style tag blocks (model hallucinations)",
+    "regexBrackets": "Removes bracketed content like [AUDIO], (pause), {noise}",
+    "regexFillers": "Removes filler words with word boundaries",
+    "regexStutterPattern": "3+ repetitions",
+    "regexStutters": "Collapses repeated 1-2 letter words (I I I I → I)",
+    "languageWarningTitle": "⚠️ Non-English Languages:",
+    "languageWarning": "This feature is optimized for English. If you experience issues with other languages (missing words, incorrect filtering), try disabling this option.",
+    "noteTitle": "Note:",
+    "fillerNote": "This is especially useful with AI models like Parakeet that may produce filler words or stuttering artifacts. Most professional dictation systems include similar filtering.",
+    "zeroWidthFilter": "Strip Invisible Characters",
+    "zeroWidthFilterDescription": "Remove invisible Unicode characters from LLM output (post-processing and AI Replace).",
+    "zeroWidthHelpTitle": "Tell me more about invisible character removal",
+    "zeroWidthExplanation": "Some LLM providers (notably Qwen) insert invisible Unicode characters into their responses. These are zero-width characters that you can't see, but they can cause issues when pasted into other applications.",
+    "zeroWidthWhatRemoved": "Characters removed:",
+    "zeroWidthZWS": "Zero-Width Space (U+200B)",
+    "zeroWidthZWNJ": "Zero-Width Non-Joiner (U+200C)",
+    "zeroWidthZWJ": "Zero-Width Joiner (U+200D)",
+    "zeroWidthBOM": "Byte Order Mark / Zero-Width No-Break Space (U+FEFF)",
+    "zeroWidthIssues": "These invisible characters can cause unexpected behavior: broken text searches, incorrect string lengths, copy-paste issues, and invisible formatting problems in documents.",
+    "zeroWidthNote": "This filter applies to all LLM output — both post-processing and AI Replace. It's safe to leave enabled for all providers.",
+    "vadThreshold": "Voice Detection Sensitivity",
+    "moreSensitive": "More sensitive",
+    "lessSensitive": "Less sensitive",
+    "vadHelpTitle": "Tell me more about voice detection sensitivity",
+    "vadExplanation": "Voice Activity Detection (VAD)",
+    "vadDescription": "VAD determines when you're speaking vs when there's silence or background noise. The threshold controls how confident the system must be before recording audio.",
+    "lowThreshold": "Low (Default)",
+    "lowThresholdDesc": "Very sensitive — captures quiet speech but may include noise. Good for quiet environments.",
+    "midThreshold": "Medium",
+    "midThresholdDesc": "Balanced — reduces background noise while still capturing most speech.",
+    "highThreshold": "High",
+    "highThresholdDesc": "Conservative — only passes clear speech. Reduces stuttering artifacts but may miss quiet words.",
+    "tipTitle": "Tip:",
+    "vadTip": "If you're experiencing stuttering artifacts like 'wh wh wh why', try increasing this value to 0.5 or 0.6. The trade-off is that very quiet speech might get clipped."
+  },
+  "voiceCommands": {
+    "llmApi": {
+      "title": "LLM API Settings",
+      "description": "Configure the LLM provider for voice command generation.",
+      "sameAsPostProcessing": "Use the same LLM settings as Transcription Post-Processing."
+    },
+    "autoRun": "Auto Run",
+    "autoRunDescription": "Auto-execute predefined commands after countdown",
+    "seconds": "sec",
+    "fuzzyMatching": {
+      "title": "Fuzzy Matching Settings",
+      "toggleDesc": "Handle typos, mishearings, and similar-sounding words",
+      "tellMeMore": "Tell me more: Fuzzy Matching",
+      "description": "Fuzzy matching helps recognize voice commands even with slight variations, typos, or pronunciation differences.",
+      "levenshteinTitle": "Character-level matching (Levenshtein):",
+      "levenshteinDesc": "Handles typos and misheard letters. For example, 'srart' matches 'start' because only one letter is different.",
+      "phoneticTitle": "Phonetic matching (Soundex):",
+      "phoneticDesc": "Matches words that sound similar. For example, 'edge' and 'etch' have the same phonetic code.",
+      "tip": "Tip: If commands aren't matching, try lowering the thresholds. If too many false matches occur, raise them.",
+      "useLevenshtein": "Character-level matching",
+      "useLevenshteinDesc": "Handles typos and transcription errors",
+      "levenshteinThreshold": "Character tolerance",
+      "usePhonetic": "Phonetic matching",
+      "usePhoneticDesc": "Match similar-sounding words",
+      "phoneticBoost": "Phonetic boost factor",
+      "wordSimilarityThreshold": "Word match strictness"
+    }
+  },
+  "onboarding": {
+    "subtitle": "To get started, choose a transcription model",
+    "mode": {
+      "subtitle": "Choose how you want AivoRelay to transcribe speech",
+      "local": {
+        "title": "Local (Offline)",
+        "description": "Runs on-device using downloaded models."
+      },
+      "remote": {
+        "title": "Remote (OpenAI-compatible)",
+        "description": "Uses a remote API for transcription.",
+        "windowsOnly": "Windows-only for now."
+      },
+      "changeProviderLater": "You can always change your transcription provider later in the Models section."
+    },
+    "recommended": "Recommended",
+    "download": "Download",
+    "downloading": "Downloading...",
+    "modelCard": {
+      "accuracy": "accuracy",
+      "speed": "speed"
+    },
+    "customModelDescription": "User-provided model in local models folder",
+    "models": {
+      "small": {
+        "name": "Whisper Small",
+        "description": "Fast and fairly accurate."
+      },
+      "medium": {
+        "name": "Whisper Medium",
+        "description": "Good accuracy, medium speed"
+      },
+      "turbo": {
+        "name": "Whisper Turbo",
+        "description": "Balanced accuracy and speed."
+      },
+      "large": {
+        "name": "Whisper Large",
+        "description": "Good accuracy, but slow."
+      },
+      "parakeet-tdt-0.6b-v2": {
+        "name": "Parakeet V2",
+        "description": "English only. The best model for English speakers."
+      },
+      "parakeet-tdt-0.6b-v3": {
+        "name": "Parakeet V3",
+        "description": "Fast and accurate"
+      },
+      "moonshine-base": {
+        "name": "Moonshine Base",
+        "description": "Very fast, English only. Handles accents well."
+      },
+      "moonshine-tiny-streaming-en": {
+        "name": "Moonshine V2 Tiny",
+        "description": "Ultra-fast, English only"
+      },
+      "moonshine-small-streaming-en": {
+        "name": "Moonshine V2 Small",
+        "description": "Fast, English only. Good balance of speed and accuracy."
+      },
+      "moonshine-medium-streaming-en": {
+        "name": "Moonshine V2 Medium",
+        "description": "English only. High quality."
+      },
+      "breeze-asr": {
+        "name": "Breeze ASR",
+        "description": "Optimized for Taiwanese Mandarin. Code-switching support."
+      },
+      "sense-voice-int8": {
+        "name": "SenseVoice",
+        "description": "Very fast. Chinese, English, Japanese, Korean, Cantonese."
+      },
+      "gigaam-v3-e2e-ctc": {
+        "name": "GigaAM v3",
+        "description": "Russian speech recognition. Fast and accurate."
+      }
+    },
+    "errors": {
+      "loadModels": "Failed to load available models",
+      "downloadModel": "Failed to download model: {{error}}",
+      "selectModel": "Failed to select model: {{error}}",
+      "selectLocal": "Failed to select local mode",
+      "selectRemote": "Failed to select remote mode"
+    },
+    "remoteSttWizard": {
+      "title": "Configure Remote STT",
+      "subtitle": "Enter your API credentials to use cloud transcription",
+      "engineLabel": "Voice Provider",
+      "engineOptions": {
+        "openai": "OpenAI API Compatible",
+        "soniox": "Soniox"
+      },
+      "recommendation": "Any OpenAI-compatible speech-to-text API will work. I tested the app with Groq and it worked well, so the fields below are pre-filled with Groq defaults. The Groq website is linked below because it's easy to register a free account there, but you are free to use any provider you prefer.",
+      "sonioxRecommendation": "For the best transcription quality, I recommend Soniox (no free tier). You can switch providers anytime in the Models section.",
+      "freeTier": "Create an API key on your provider's website and enter it below.",
+      "sonioxInfo": "Soniox provides real-time speech-to-text with streaming support. I recommend it as the best provider from my experience, but there is no free tier. Create an API key on their website and enter it below.",
+      "sonioxRealtimeWarning": "The LLM post processing does not work with realtime API. LLM post processing settings will be ignored in this mode.",
+      "baseUrl": {
+        "label": "Server URL",
+        "hint": "OpenAI-compatible transcription API endpoint"
+      },
+      "modelId": {
+        "label": "Model ID",
+        "hint": "The speech-to-text model to use"
+      },
+      "apiKey": {
+        "label": "API Key",
+        "hint": "Your API key will be stored securely in Windows Credential Manager"
+      },
+      "testConnection": "Test Connection",
+      "testing": "Testing...",
+      "finishConfig": "Finish Setup",
+      "connectionSuccess": "Connection successful!",
+      "connectionFailed": "Connection failed: {{error}}",
+      "apiConfigHeader": "API Configuration"
+    },
+    "welcome": {
+      "title": "You're all set!",
+      "modelDownloading": "Your model is downloading. You'll see the progress in the footer.",
+      "providerReady": "Your provider is configured and ready to use.",
+      "shortcutDescription": "Hold to record, release to transcribe. Text goes to your clipboard.",
+      "settingsNote": "The app works out of the box. There are many settings to explore at your own pace — profiles, languages, shortcuts, and more.",
+      "getStarted": "Get Started"
+    }
+  },
+  "modelSelector": {
+    "tellMeMore": {
+      "title": "Tell me more about Models",
+      "headline": "AivoRelay supports multiple transcription methods.",
+      "intro": "You can use a local on-device model or a remote cloud API. Only one method can be active at a time — switching to a remote provider deactivates the local model, and selecting a local model deactivates the remote provider.",
+      "remoteApi": {
+        "title": "Remote via API",
+        "description": "Connects to any OpenAI-compatible speech-to-text endpoint (Groq, OpenAI, etc.). Requires an API key and base URL."
+      },
+      "remoteSoniox": {
+        "title": "Remote via Soniox",
+        "description": "Uses the Soniox realtime streaming service. Supports live partial transcriptions and advanced language options."
+      },
+      "localModels": {
+        "title": "Local Models",
+        "description": "Run Whisper or Parakeet models entirely on your device — no internet required. Larger models are more accurate but use more resources."
+      },
+      "tip": "Tip: You can quickly switch the active method from the footer dropdown in the main window."
+    },
+    "welcome": "Welcome to AivoRelay!",
+    "downloadPrompt": "Download a model below to get started with transcription.",
+    "availableModels": "Available Local Models",
+    "downloadModels": "Download Models",
+    "chooseModel": "Choose a Model",
+    "active": "Active",
+    "download": "Download",
+    "downloadSize": "Download size",
+    "noModelsAvailable": "No models available",
+    "extracting": "Extracting {{modelName}}...",
+    "extractingMultiple": "Extracting {{count}} models...",
+    "extractingGeneric": "Extracting...",
+    "downloading": "Downloading {{percentage}}%",
+    "downloadingMultiple": "Downloading {{count}} models...",
+    "modelReady": "Model Ready",
+    "loading": "Loading {{modelName}}...",
+    "loadingGeneric": "Loading...",
+    "modelError": "Model Error",
+    "modelUnloaded": "Model Unloaded",
+    "noModelDownloadRequired": "No Model - Download Required",
+    "remoteMode": "Remote STT",
+    "remoteModeDescription": "Uses cloud API for transcription",
+    "remoteApiMode": "Remote via API",
+    "remoteApiModeDescription": "OpenAI-compatible cloud API (Groq, OpenAI, etc.)",
+    "remoteSonioxMode": "Remote via Soniox",
+    "remoteSonioxModeDescription": "Soniox realtime streaming service",
+    "remoteApiActive": "Remote API",
+    "remoteSonioxActive": "Remote Soniox",
+    "deleteModel": "Delete {{modelName}}",
+    "custom": "Custom",
+    "customModelsHelpTitle": "Custom Whisper Models",
+    "customModelsHelpDescription": "Place Whisper GGML .bin files into the app models folder. They are detected on startup and shown here as custom models.",
+    "customModelsHelpHint": "After adding files, restart AivoRelay to refresh the model list.",
+    "customModelsDetected": "Detected custom models: {{count}}"
+  },
+  "settings": {
+    "general": {
+      "title": "General",
+      "shortcut": {
+        "title": "AivoRelay Shortcuts",
+        "description": "Configure keyboard shortcuts to trigger speech-to-text recording",
+        "loading": "Loading shortcuts...",
+        "none": "No shortcuts configured",
+        "notFound": "Shortcut not found",
+        "notSet": "Click to set",
+        "pressKeys": "Press keys...",
+        "bindings": {
+          "transcribe": {
+            "name": "Transcribe",
+            "description": "Converts your speech into text."
+          },
+          "send_to_extension": {
+            "name": "Send Transcription Directly to Extension",
+            "description": "Send transcription to AivoRelay Connector browser extension.",
+            "userStory": "Press hotkey → Speak your message → Your voice is transcribed and sent directly to the active AI chat tab (ChatGPT, Claude, etc.) via the browser extension. The message is auto-submitted.",
+            "enable": {
+              "label": "Enable Feature",
+              "description": "⚠️ Risk: Your voice input is sent directly to the AI chat provider. You may accidentally send unintended audio to the AI.",
+              "warning": {
+                "title": "⚠️ Warning: Risky Feature",
+                "message": "This feature sends your voice transcription directly to an AI chat provider through the browser extension. You may accidentally send unintended voice input to the AI. Are you sure you want to enable this?",
+                "confirm": "I Understand the Risk"
+              }
+            },
+            "pushToTalk": {
+              "label": "Push To Talk",
+              "description": "When ON: hold key to record. When OFF: tap once to start, tap again to stop."
+            }
+          },
+          "send_to_extension_with_selection": {
+            "name": "Send Transcription + Selection to Extension",
+            "description": "Send transcription plus selected text to AivoRelay Connector browser extension.",
+            "userStory": "Select text anywhere (browser, editor, document) → Press hotkey → Speak your instruction (e.g., 'explain this', 'translate to Spanish') → The selected text + your voice instruction are combined and sent to the AI chat. Great for asking questions about code, articles, or any text.",
+            "enable": {
+              "label": "Enable Feature",
+              "description": "⚠️ Risk: Your selected text and voice input are sent to the AI chat provider. You may accidentally send unintended text to the AI.",
+              "warning": {
+                "title": "⚠️ Warning: Risky Feature",
+                "message": "This feature sends your selected text and voice transcription to an AI chat provider through the browser extension. You may accidentally send unintended or sensitive text to the AI. Are you sure you want to enable this?",
+                "confirm": "I Understand the Risk"
+              }
+            },
+            "pushToTalk": {
+              "label": "Push To Talk",
+              "description": "When ON: hold key to record. When OFF: tap once to start, tap again to stop."
+            }
+          },
+          "ai_replace_selection": {
+            "name": "AI Replace Selection",
+            "description": "Cut selected text, speak an instruction, replace selection with AI output",
+            "pushToTalk": {
+              "label": "Push To Talk",
+              "description": "When ON: hold key to record. When OFF: tap once to start, tap again to stop."
+            }
+          },
+          "send_screenshot_to_extension": {
+            "name": "Send Transcription + Screenshot to Extension",
+            "description": "Capture a screenshot region and send it with voice instruction to the browser extension.",
+            "userStory": "Press hotkey → Select a screen region (via ShareX or similar tool) → Speak your question about the image → The screenshot + your voice instruction are sent to the AI chat. Requires a screenshot tool configured in settings below. Perfect for asking about UI, diagrams, or error messages.",
+            "enable": {
+              "label": "Enable Feature",
+              "description": "⚠️ Risk: Your screenshot and voice input are sent to the AI chat provider. You may accidentally send unintended images to the AI.",
+              "warning": {
+                "title": "⚠️ Warning: Risky Feature",
+                "message": "This feature sends a screenshot and your voice transcription to an AI chat provider through the browser extension. You may accidentally send unintended or sensitive images to the AI. Are you sure you want to enable this?",
+                "confirm": "I Understand the Risk"
+              }
+            },
+            "pushToTalk": {
+              "label": "Push To Talk",
+              "description": "When ON: hold key to record. When OFF: tap once to start, tap again to stop."
+            }
+          },
+          "cancel": {
+            "name": "Cancel",
+            "description": "Cancels the current recording."
+          },
+          "repaste_last": {
+            "name": "Repaste Last",
+            "description": "Paste the most recent transcription or AI response again."
+          },
+          "spawn_button": {
+            "name": "Spawn Voice Activation Button",
+            "description": "Open a floating on-screen voice activation button window."
+          }
+        },
+        "errors": {
+          "restore": "Failed to restore original shortcut: {{error}}",
+          "set": "Failed to set shortcut: {{error}}",
+          "reset": "Failed to reset shortcut to original value: {{error}}"
+        },
+        "warnings": {
+          "modifierOnly": "Modifier-only shortcuts (like Ctrl+Alt) will trigger even when pressing Ctrl+Alt+Delete or other combinations. Consider adding a main key."
+        }
+      },
+      "language": {
+        "title": "Language",
+        "description": "Select the language for speech recognition. Auto will automatically determine the language, while selecting a specific language can improve accuracy for that language.",
+        "descriptionUnsupported": "Parakeet model automatically detects the language. No manual selection is needed.",
+        "searchPlaceholder": "Search languages...",
+        "noResults": "No languages found",
+        "auto": "Auto",
+        "followOsInput": "Follow OS Input Language",
+        "followOsInputHint": "Detected when recording ends",
+        "followOsInputTooltip": "Language is determined by your current keyboard layout at the moment transcription starts. You can switch keyboard layouts even while recording - the language active when you stop recording will be used."
+      },
+      "pushToTalk": {
+        "label": "Push To Talk",
+        "description": "When ON: hold key to record. When OFF: tap once to start, tap again to stop."
+      },
+      "transcriptionSystemPrompt": {
+        "title": "Voice Model Prompt (optional, will only work if STT model supports it)",
+        "description": "Provide context to help the voice model with specialized terminology, names, or formatting.",
+        "tooltip": "This prompt provides context hints directly to the Speech-to-Text (STT) model to help it recognize specialized terminology, proper nouns, or formatting before the transcript is created. Unlike LLM Post-Processing, this works at the 'hearing' stage to prevent errors. Note that prompts are saved independently for each specific voice model—switching models will switch the active prompt. Because STT engines have small memory windows for context (often 224-448 tokens), if the input exceeds this limit, it will be automatically truncated from the start. Support depends on the specific model provider (e.g., Whisper models generally support this, while Parakeet does not).",
+        "placeholder": "Example: Context: technical discussion. Terms: Kubernetes, gRPC, CI/CD.",
+        "nearLimit": "Approaching the {{limit}} character limit. Longer prompts may be truncated.",
+        "overLimit": "Exceeds {{limit}} character limit! The prompt will be automatically truncated.",
+        "whisperLabel": "Whisper",
+        "tokensApprox": "~{{count}} tok",
+        "remoteNote": "For remote APIs: prompt support depends on your provider. Most OpenAI-compatible APIs support this parameter."
+      },
+      "sttSystemPrompt": {
+        "title": "Voice Model System Prompt",
+        "description": "Provide context hints for the speech recognition model. This is different from LLM post-processing prompts - it helps the voice model with specialized terminology, proper nouns, and context.",
+        "placeholder": "Example: Context: technical discussion. Terms: Kubernetes, gRPC, CI/CD.",
+        "enableLabel": "Send system prompt to voice model",
+        "clear": "Clear",
+        "supported": "Supported",
+        "bestEffort": "Best Effort",
+        "unsupported": "Not Supported",
+        "whisperWarning": "Whisper uses the last {{tokens}} tokens (approx. ~{{chars}} chars). Anything beyond is silently truncated.",
+        "unknownModelWarning": "Support unknown for this model - will attempt to send (best effort). If you experience issues, try disabling the system prompt using the toggle above or clearing it.",
+        "unsupportedMessage": "System prompts are not supported by this model type. Word boosting is not yet implemented.",
+        "nearLimit": "Approaching the {{limit}} character limit. Longer prompts may be truncated.",
+        "overLimit": "Exceeds {{limit}} character limit! The prompt will be automatically truncated.",
+        "remoteNote": "For remote APIs: prompt support depends on your provider. Most OpenAI-compatible APIs support this parameter."
+      },
+      "postProcessingDefault": {
+        "label": "LLM Post-Processing Default",
+        "description": "Enable AI-powered text refinement by default for new profiles. Each profile can override this individually."
+      }
+    },
+    "transcriptionProfiles": {
+      "active": "Active",
+      "setActive": "Set Active",
+      "defaultProfile": "Default (Global)",
+      "transcribeActiveProfile": "Transcribe with Active Profile",
+      "transcribeActiveProfileDescription": "This shortcut always uses the currently active profile. Switch profiles above or use the cycle shortcut.",
+      "toEnglish": "→ EN",
+      "cycleActiveProfilesShort": "Global shortcut to cycle through active profiles",
+      "existingProfiles": "Manage Profiles",
+      "title": "Transcription Profiles",
+      "help": "You are in the main place where you can set a key to make speech to text active with a button! This is done via profiles. Profiles allow you to switch between different languages, STT models, and post-processing settings. You need at least to configure default profile, and then call it via key.",
+      "createNew": "Create New Profile",
+      "createNewDescription": "Create a new custom profile with independent settings.",
+      "addProfile": "Add Profile",
+      "profileName": "Profile Name",
+      "profileNamePlaceholder": "e.g., Technical Meeting, French, etc.",
+      "language": "Language",
+      "translateToEnglish": "Translate to English",
+      "translateToEnglishDescription": "Translate speech to English during transcription.",
+      "translateToEnglishTooltip": "When enabled, the model will attempt to translate the detected speech into English.",
+      "shortcut": "Toggle shortcut",
+      "includeInCycle": "Include in Cycle",
+      "includeInCycleDescription": "Allow switching to this profile via the 'Cycle Profile' shortcut.",
+      "showOverlayOnSwitch": "Show Overlay on Switch",
+      "showOverlayOnSwitchDescription": "Show a visual indicator when switching profiles via keyboard.",
+      "overrideSystemPrompt": "Override Voice Model Prompt",
+      "overrideSystemPromptOnDescription": "This profile uses a custom voice model prompt.",
+      "overrideSystemPromptOffDescription": "This profile uses the global voice model prompt.",
+      "systemPrompt": "Voice Model Prompt (optional, will only work if STT model supports it)",
+      "systemPromptPlaceholder": "Context hints, terminology, formatting guidance...",
+      "systemPromptDescription": "This prompt is sent to the STT model to help with specialized terminology. It has strict character limits.",
+      "systemPromptTooLong": "Prompt exceeds {{limit}} character limit!",
+      "voiceModelPromptTooltip": "This prompt provides context hints directly to the Speech-to-Text (STT) model to help it recognize specialized terminology, proper nouns, or formatting before the transcript is created. Unlike LLM Post-Processing, this works at the 'hearing' stage to prevent errors. Note that prompts are saved independently for each specific voice model—switching models will switch the active prompt. Because STT engines have small memory windows for context (often 224-448 tokens), if the input exceeds this limit, it will be automatically truncated from the start. Support depends on the specific model provider (e.g., Whisper models generally support this, while Parakeet does not).",
+      "systemPromptGlobal": "Voice Model Prompt (Global)",
+      "voiceModelPromptGlobalTooltip": "This is the GLOBAL Voice Model Prompt. It is used by all transcription profiles unless they have 'Override Voice Model Prompt' enabled. When a profile's override is OFF, it inherits this prompt. This prompt provides context hints directly to the Speech-to-Text (STT) model to help it recognize specialized terminology, proper nouns, or formatting before the transcript is created. Unlike LLM Post-Processing, this works at the 'hearing' stage to prevent errors. Note that prompts are saved independently for each specific voice model—switching models will switch the active prompt. Because STT engines have small memory windows for context (often 224-448 tokens), if the input exceeds this limit, it will be automatically truncated from the start. Support depends on the specific model provider (e.g., Whisper models generally support this, while Parakeet does not).",
+      "createFailed": "Failed to create profile.",
+      "sonioxContext": {
+        "description": "Soniox context improves recognition for domain terms and names. Fields stay saved when you switch providers.",
+        "docsLink": "Context docs",
+        "tooLarge": "Soniox context is too large. Keep total context under 10,000 characters.",
+        "sizeLimit": "Maximum ~8,000 tokens (~10,000 characters). If exceeded, the API returns an error — trim or summarize first.",
+        "generalTitle": "Context General (JSON)",
+        "textTitle": "Context Text",
+        "termsTitle": "Context Terms",
+        "textPlaceholder": "Background notes, names, prior context, product details, etc.",
+        "termsHint": "One term per line. Empty lines are ignored and duplicates are removed.",
+        "helpGeneralTitle": "General context — docs & AI prompt",
+        "helpGeneralAskAi": "Pro tip: Ask AI to Generate Soniox context. For example: general JSON array for a customer support call. Return only JSON with key/value pairs.",
+        "helpGeneralDocIntro": "General information provides baseline context that guides the AI model. It helps adapt vocabulary to the correct domain, improving transcription and translation quality.",
+        "helpGeneralDocContent": "Structured key-value pairs describing conversation domain, topic, intent, and other relevant metadata such as participants' names, organization, setting, location, etc.",
+        "helpGeneralDocTip": "Tip: keep it short — ideally no more than 10 key-value pairs.",
+        "helpTextTitle": "Context Text — what to put here",
+        "helpText": "Add short background notes, participant names, product names, or meeting context that may appear in speech.",
+        "helpTextDocIntro": "Provide longer unstructured text that expands on general information. Examples:",
+        "helpTextDocItem1": "History of prior interactions with a customer.",
+        "helpTextDocItem2": "Reference documents or background summaries.",
+        "helpTextDocItem3": "Meeting notes or prior conversation context.",
+        "helpTermsTitle": "Transcription Terms — docs & examples",
+        "helpTermsDocIntro": "Improve transcription accuracy of important or uncommon words and phrases that you expect in the audio:",
+        "helpTermsDocItem1": "Domain or industry-specific terminology.",
+        "helpTermsDocItem2": "Brand or product names.",
+        "helpTermsDocItem3": "Rare, uncommon, or invented words.",
+        "saveFailed": "Failed to save value.",
+        "generalInvalid": "Invalid JSON format.",
+        "empty": "Empty",
+        "valid": "Valid",
+        "invalid": "Invalid",
+        "ready": "Ready",
+        "items": "items",
+        "chars": "chars",
+        "terms": "terms"
+      },
+      "badges": {
+        "sttPromptOverridden": "System prompt overridden",
+        "sttPromptEmpty": "System prompt is empty",
+        "llmActive": "LLM active",
+        "promptOverridden": "Prompt overridden",
+        "modelOverride": "Model: {{model}}"
+      },
+      "llmPostProcessing": {
+        "title": "LLM Post-Processing",
+        "description": "Enable AI-powered text refinement for this profile",
+        "descriptionWithLink": "Enable AI-powered text refinement for this profile: set up API keys and System Prompt for it in",
+        "llmApiRelayLink": "LLM Post Processing",
+        "notConfigured": "LLM API is not configured.",
+        "configureLink": "Configure LLM settings",
+        "overridePrompt": "Override system prompt",
+        "resetToGlobal": "Reset to Global",
+        "usingGlobalPrompt": "Using global prompt — edits will create a custom override.",
+        "promptPlaceholder": "Custom LLM prompt for this profile...",
+        "overrideModel": "Override LLM model",
+        "overrideModelHint": "Leave empty to use the global model.",
+        "modelPlaceholder": "e.g., gpt-4-turbo",
+        "usingGlobalModel": "Using global model: {{model}}",
+        "sonioxWarning": "LLM post-processing is not supported when using Soniox realtime models.",
+        "defaultNote": "Custom profiles can override this setting individually.",
+        "outputVariableDoc": {
+          "title": "Template Variable: ${output}",
+          "description": "Your prompt MUST include <code>${output}</code> to indicate where the transcribed text will be inserted.",
+          "howItWorks": "How it works:",
+          "step1": "After speech-to-text completes, the raw transcript is stored",
+          "step2": "The <code>${output}</code> placeholder in your prompt is replaced with the actual transcript",
+          "step3": "The complete prompt is sent to the LLM for processing",
+          "step4": "The LLM's response replaces your transcription",
+          "validExample": "Valid prompt example:",
+          "validPrompt": "Fix grammar and punctuation:\\n${output}",
+          "invalidExample": "Invalid prompt (missing ${output}):",
+          "invalidPrompt": "Fix grammar and punctuation for the text.",
+          "invalidWarning": "Without <code>${output}</code>, the LLM won't receive your transcript and cannot process it!",
+          "tip": "Tip: Position <code>${output}</code> where you want your transcript to appear. You can add instructions before and/or after it."
+        }
+      }
+    },
+    "sound": {
+      "title": "Sound",
+      "microphone": {
+        "title": "Microphone",
+        "description": "Select your preferred microphone device",
+        "placeholder": "Select microphone...",
+        "loading": "Loading..."
+      },
+      "audioFeedback": {
+        "label": "Audio Feedback",
+        "description": "Play sound when recording starts and stops"
+      },
+      "outputDevice": {
+        "title": "Output Device",
+        "description": "Select your preferred audio output device for feedback sounds",
+        "placeholder": "Select output device...",
+        "loading": "Loading..."
+      },
+      "volume": {
+        "title": "Volume",
+        "description": "Adjust the volume of audio feedback sounds"
+      }
+    },
+    "advanced": {
+      "title": "Advanced",
+      "autoStop": {
+        "title": "Recording Auto-Stop Safety",
+        "description": "Automatically stops recording if it's left on for too long. Crucial safety feature to prevent draining your cloud API budget if you accidentally forget to stop recording.",
+        "timeoutTitle": "Auto-Stop After",
+        "timeoutDescription": "Time in seconds before an active recording is automatically stopped.",
+        "seconds": "seconds",
+        "pasteTitle": "Paste Transcribed Text",
+        "pasteDescription": "If disabled, the transcription will be canceled and no text will be pasted when auto-stopped."
+      },
+      "voiceApiTitle": "Voice API",
+      "tellMeMore": {
+        "title": "Tell me more: Fine-tuning the Engine",
+        "headline": "Fine-tune the Engine.",
+        "intro": "These settings control system behavior and how AivoRelay interacts with your applications.",
+        "startup": {
+          "title": "Startup Options:",
+          "description": "Control whether AivoRelay launches when you turn on your PC and whether it starts minimized to the system tray."
+        },
+        "pasteMethod": {
+          "title": "Paste Method:",
+          "description": "How transcribed text gets into your apps.",
+          "clipboard": "Clipboard: Pastes instantly using Ctrl+V (faster, works in most apps).",
+          "direct": "Direct: Simulates typing character-by-character (more compatible with games/terminals)."
+        },
+        "clipboardHandling": {
+          "title": "Clipboard Handling:",
+          "description": "Choose whether to preserve your existing clipboard contents or leave the transcription in the clipboard after pasting."
+        },
+        "modelUnload": {
+          "title": "Model Unload:",
+          "description": "Automatically free GPU/CPU memory when the speech model hasn't been used for a while. Useful if you need resources for other apps."
+        },
+        "customWords": {
+          "title": "Custom Words:",
+          "description": "Configure this in Text Processing > Fuzzy Word Correction. Add words that are often misheard (names, technical terms, brand names) so similar-sounding words are corrected automatically."
+        },
+        "tip": "Most users can leave these at their defaults. Adjust only if you experience specific issues."
+      },
+      "startHidden": {
+        "label": "Start Hidden",
+        "description": "Launch to system tray without opening the window."
+      },
+      "autostart": {
+        "label": "Launch on Startup",
+        "description": "Automatically start AivoRelay when you log in to your computer."
+      },
+      "showTrayIcon": {
+        "label": "Show Tray Icon",
+        "description": "Display the AivoRelay icon in the system tray."
+      },
+      "overlay": {
+        "title": "Overlay Position",
+        "description": "Display visual feedback overlay during recording and transcription. On Linux 'None' is recommended.",
+        "options": {
+          "none": "None",
+          "bottom": "Bottom",
+          "top": "Top"
+        },
+        "errorDuration": {
+          "title": "Error Overlay Duration",
+          "description": "How long error overlays stay visible before auto-hide.",
+          "apply": "Apply",
+          "unitMs": "ms"
+        }
+      },
+      "pasteMethod": {
+        "title": "Paste Method",
+        "description": "Choose how text is inserted. Direct: simulates typing via system input. None: skips paste, only updates history/clipboard.",
+        "options": {
+          "clipboard": "Clipboard ({{modifier}}+V)",
+          "clipboardCtrlShiftV": "Clipboard (Ctrl+Shift+V)",
+          "clipboardShiftInsert": "Clipboard (Shift+Insert)",
+          "direct": "Direct",
+          "none": "None"
+        },
+        "convertLfToCrlf": {
+          "label": "Convert LF to CRLF (Windows)",
+          "description": "Normalize Unix-style line breaks (LF) to Windows-style (CRLF) when pasting via clipboard. Fixes newlines being 'eaten' in some applications."
+        },
+        "pasteDelay": {
+          "title": "Paste Delay",
+          "description": "Delay before sending paste keystroke (in milliseconds). Increase if wrong text is being pasted."
+        },
+        "tellMeMore": {
+          "title": "Tell me more: Paste Methods Explained",
+          "headline": "Understanding Paste Methods",
+          "intro": "Different applications handle text input differently. Choose the method that works best for your workflow:",
+          "ctrlV": {
+            "title": "Clipboard (Ctrl+V):",
+            "description": "Uses 'tauri-plugin-clipboard-manager' to write plain text (CF_UNICODETEXT on Windows, text/plain on Linux/macOS) to the OS clipboard, then uses 'Enigo' to simulate the paste shortcut. Handles large text instantly. Note: Clipboard backup/restore only supports text—if you had an image or rich content copied, it will be replaced with the transcription text."
+          },
+          "direct": {
+            "title": "Direct:",
+            "description": "Simulates typing each character individually using the Rust 'Enigo' library. This happens at the OS input level. Slower but more compatible with games, terminals, and legacy apps that block clipboard paste. Newlines work reliably as explicit Enter keypresses."
+          },
+          "none": {
+            "title": "None:",
+            "description": "Skips the paste step entirely. Useful if you only want to save the transcription to history or manually copy it later. The text is processed and stored, but no input simulation occurs."
+          },
+          "pasteDelay": {
+            "title": "Paste Delay:",
+            "description": "Some applications read the clipboard too quickly and may paste older content. This delay gives the OS a moment to commit the new text before the paste keystroke is sent."
+          },
+          "crlfNote": {
+            "title": "Windows Line Endings:",
+            "description": "LLM responses and some APIs use Unix-style line breaks (LF). Windows applications often expect Windows-style line breaks (CRLF). When enabled, this option converts LF to CRLF before pasting, preventing newlines from being ignored or collapsed."
+          },
+          "tip": "Most users should use Clipboard (Ctrl+V). Try Direct if you experience issues with games or terminals."
+        }
+      },
+      "clipboardHandling": {
+        "title": "Clipboard Handling",
+        "description": "Choose what happens to your clipboard after pasting. 'Restore' attempts to recover the previous text (note: images and files cannot be restored). 'Keep' leaves the transcription in your clipboard for easy re-pasting.",
+        "descriptionAdvanced": "⚠️ Experimental: Uses Windows clipboard APIs (OpenClipboard, EnumClipboardFormats, GetClipboardData) to backup ALL clipboard formats before pasting, then restores them afterwards. This preserves images, HTML, files, and other rich content. May not work with 'delayed rendering' content. If you experience issues, switch back to 'Restore previous text'.",
+        "options": {
+          "dontModify": "Restore previous text",
+          "copyToClipboard": "Keep transcription in clipboard",
+          "restoreAdvanced": "⚠️ Experimental: Restore all formats (Windows)"
+        }
+      },
+      "autoSubmit": {
+        "title": "Auto Submit",
+        "description": "Automatically send the selected key combination after text insertion. Cmd+Enter applies on macOS, while Windows/Linux use Super+Enter.",
+        "options": {
+          "off": "Off",
+          "enter": "Enter",
+          "cmdEnter": "Cmd+Enter",
+          "superEnter": "Super+Enter",
+          "ctrlEnter": "Ctrl+Enter"
+        }
+      },
+      "aiReplace": {
+        "allowNoSelection": {
+          "label": "Allow Without Selection",
+          "description": "If no text is selected, generate new text based on the instruction."
+        },
+        "noSelectionSystemPrompt": {
+          "title": "System Prompt (No Selection)",
+          "description": "System prompt used when generating text without a selection."
+        },
+        "systemPrompt": {
+          "title": "AI Replace System Prompt",
+          "description": "System prompt that enforces paste-ready output for AI Replace Selection."
+        },
+        "userPrompt": {
+          "title": "AI Replace User Prompt",
+          "description": "Template for the AI Replace request. Supports ${instruction} and ${output}."
+        },
+        "maxChars": {
+          "title": "AI Replace Max Characters",
+          "description": "Maximum number of characters allowed in the selected text before calling the LLM.",
+          "suffix": "characters"
+        },
+        "allowQuickTap": {
+          "label": "Allow Quick Tap",
+          "description": "Enable to send without speaking. Usage: Quickly tap your hotkey and do not say anything to automatically improve/fix the selected text."
+        },
+        "quickTapSystemPrompt": {
+          "title": "System Prompt (Quick Tap)",
+          "description": "System prompt used when you just tap the key without speaking (e.g. 'Fix grammar')."
+        },
+        "quickTapThreshold": {
+          "title": "Quick Tap Threshold",
+          "description": "Maximum duration to consider a tap as a 'Quick Tap'.",
+          "suffix": "ms"
+        }
+      },
+      "transcriptionProvider": {
+        "title": "Transcription Provider",
+        "description": "Select the engine used for speech-to-text conversion.",
+        "placeholder": "Select provider",
+        "options": {
+          "local": "Local (Offline, Privacy-focused, Needs powerful GPU, drivers and Vulkan softaware)",
+          "remote": "Remote (Cloud API, High Accuracy)",
+          "soniox": "Remote (Soniox Cloud API)"
+        },
+        "windowsOnly": "Remote transcription is currently Windows-only."
+      },
+      "remoteStt": {
+        "baseUrl": {
+          "title": "Remote Base URL",
+          "description": "Base URL for the OpenAI-compatible speech-to-text API.",
+          "placeholder": "https://api.groq.com/openai/v1"
+        },
+        "modelId": {
+          "title": "Remote Model ID",
+          "description": "Model identifier to send in the transcription request.",
+          "placeholder": "whisper-large-v3-turbo"
+        },
+        "apiKey": {
+          "title": "Remote API Key",
+          "description": "Stored securely in Windows Credential Manager.",
+          "placeholder": "sk-...",
+          "save": "Save",
+          "clear": "Clear",
+          "replace": "Replace",
+          "cancel": "Cancel",
+          "statusStored": "API key stored securely.",
+          "statusStoredHint": "Stored in Windows Credential Manager and available to AivoRelay when needed. The key isn't shown here.",
+          "replaceHint": "Enter a new key to replace the stored one.",
+          "statusMissing": "No API key stored yet."
+        },
+        "connection": {
+          "test": "Test connection",
+          "testing": "Testing...",
+          "success": "Connection successful.",
+          "failed": "Connection failed: {{error}}"
+        },
+        "debug": {
+          "capture": {
+            "title": "Debug Capture",
+            "description": "Capture remote STT debug logs in memory."
+          },
+          "mode": {
+            "title": "Debug Mode",
+            "description": "Normal captures errors only; verbose includes request metadata.",
+            "options": {
+              "normal": "Normal",
+              "verbose": "Verbose"
+            }
+          },
+          "output": {
+            "title": "Remote Debug Log",
+            "description": "Latest remote STT debug output.",
+            "empty": "No remote debug output yet.",
+            "clear": "Clear"
+          }
+        }
+      },
+      "soniox": {
+        "reset": {
+          "title": "Soniox Quick Actions",
+          "description": "Reset all Soniox settings in this section to recommended defaults.",
+          "button": "Reset Soniox Settings",
+          "success": "Soniox settings were reset to defaults.",
+          "failed": "Failed to reset Soniox settings: {{error}}"
+        },
+        "tellMeMore": {
+          "title": "Tell me more: Soniox Real-time",
+          "headline": "How Soniox real-time behaves in AivoRelay.",
+          "liveFlow": "When Live mode is enabled, microphone audio is streamed directly to Soniox over WebSocket. Soniox can emit provisional and final tokens, but AivoRelay focuses on stable final output so your typed text does not flicker.",
+          "stopFlow": "On Stop, AivoRelay immediately stops microphone capture in the UI, then sends Soniox finalization, waits up to your configured timeout for late final tokens, and finally closes the live session. In practice: recording feels stopped instantly, while the app may still collect the last 1-2 words in the background.",
+          "realtimeBehavior": {
+            "title": "Real-time behavior from Soniox docs (as applied in AivoRelay)",
+            "tokenDraft": "Non-final tokens (is_final=false) are provisional and may change; final tokens (is_final=true) are stable and will not change afterward.",
+            "tokenFinal": "AivoRelay UX goal is stable inserted text while speaking, with minimal tail loss when you stop.",
+            "manualFinalize": "On Stop, AivoRelay sends {\"type\":\"finalize\"} to ask Soniox to finalize pending audio before session shutdown.",
+            "finMarker": "Soniox may emit a <fin> token after manual finalization; this is a control marker, not user text to type.",
+            "keepalive": "During silence, keepalive messages should be sent regularly to avoid connection timeout (Soniox guidance: at least once every 20s).",
+            "silenceRule": "For best accuracy/latency balance, finalize after a short silence (~200ms) at end of speech, not too early."
+          },
+          "userStory": {
+            "title": "User story in this app",
+            "item1": "As a user, I press one shortcut, speak naturally, and see stable text appear while I am still talking.",
+            "item2": "When I press Stop, recording ends immediately in UI, while AivoRelay finalizes remaining words in background.",
+            "item3": "I can tune speed vs completeness: faster stop for responsiveness, or longer finalization for fewer cut tail words."
+          },
+          "matrix": {
+            "title": "When to use / Tradeoff / Recommended value",
+            "whenToUseLabel": "When to use:",
+            "tradeoffLabel": "Tradeoff:",
+            "recommendedLabel": "Recommended value:",
+            "items": {
+              "live": {
+                "title": "Live Real-time Streaming",
+                "whenToUse": "You want words to appear while speaking and minimum interaction latency.",
+                "tradeoff": "More sensitive to network stability than async mode.",
+                "recommended": "ON for stt-rt models; OFF only if you explicitly prefer non-live flow."
+              },
+              "finalizeTimeout": {
+                "title": "Live Finalization Timeout",
+                "whenToUse": "Use this when the transcript sometimes cuts the ending after you press Stop, or when your network is inconsistent and final tokens arrive late.",
+                "tradeoff": "Higher values improve completeness (fewer missing tail words) but keep the session alive longer in the background before full completion. Lower values feel faster but increase the chance of dropping the very end of speech.",
+                "recommended": "Default is 500ms for fast stop. Increase if tail words are often cut; raise further only on unstable networks."
+              },
+              "instantStop": {
+                "title": "Instant Stop (AivoRelay local feature)",
+                "whenToUse": "You need immediate stop feedback and can accept occasional tail truncation.",
+                "tradeoff": "Late final chunks are ignored; last words can be cut.",
+                "recommended": "OFF by default; enable only for ultra-fast interaction workflows."
+              },
+              "languageHints": {
+                "title": "Language Hints",
+                "whenToUse": "You mostly speak known language(s) and want fewer misdetections.",
+                "tradeoff": "Wrong hints can bias recognition away from actual speech.",
+                "recommended": "Use one primary language code first (for example: en)."
+              },
+              "endpointDetection": {
+                "title": "Endpoint Detection",
+                "whenToUse": "You want automatic utterance finalization without manual timing.",
+                "tradeoff": "Very aggressive endpoint settings may finalize slightly too early in edge cases.",
+                "recommended": "ON for most users; keep max endpoint delay around 2000ms as baseline."
+              }
+            }
+          },
+          "parametersTitle": "What each setting controls:",
+          "parameters": {
+            "model": "Model: choose stt-rt-* for real-time streaming or stt-async-* for async pipeline.",
+            "live": "Live Real-time Streaming: enables direct WebSocket streaming path for stt-rt models.",
+            "timeout": "Soniox Timeout: timeout for non-live/legacy Soniox requests.",
+            "finalizeTimeout": "Live Finalization Timeout: after you press Stop, AivoRelay waits this many milliseconds for Soniox to return remaining final tokens. During this window, recording is already stopped in UI, but trailing words can still be appended if they arrive. When timeout is reached, session is force-closed.",
+            "instantStop": "Instant Stop (AivoRelay feature): ends live session immediately on Stop and ignores late chunks; fastest UX but highest risk of cutting last words.",
+            "languageHints": "Language Hints: enter comma-separated codes in the field (for example: en, es). Do not type JSON in the UI input; JSON docs show only API payload shape.",
+            "profileLanguageHintOnly": "Use Current Profile Language As Hint: ignores manual Language Hints and sends exactly one hint derived from the active profile language (or global language if no profile is active).",
+            "strict": "Soniox strict Language Restriction: strongly constrains output to language hints.",
+            "endpoint": "Endpoint Detection: Soniox semantic end-of-utterance detection.",
+            "keepalive": "Keepalive Interval: ping period during silence to keep WebSocket alive (recommended 5-10s, should never exceed 20s idle).",
+            "languageIdentification": "Language Identification: includes per-token detected language metadata.",
+            "speakerDiarization": "Speaker Diarization: includes per-token speaker label metadata."
+          },
+          "tip": "Recommended baseline: stt-rt-v4, Live ON, endpoint detection ON, keepalive 10s, finalize timeout 500ms (increase only if needed). Default settings are good. Just try to input your API key and try them out."
+        },
+        "model": {
+          "title": "Soniox Model",
+          "description": "Model identifier sent to Soniox on each request. In AivoRelay, stt-rt-* with Live ON uses the live WebSocket path where text appears while you speak; stt-async-* (or Live OFF) uses non-live processing where text appears after processing finishes. If behavior feels wrong, model family and Live toggle are the first things to verify.",
+          "placeholder": "stt-rt-v4"
+        },
+        "timeout": {
+          "title": "Soniox Timeout (seconds)",
+          "description": "Overall timeout for Soniox non-live requests and async file operations (10-300s). In AivoRelay UX, higher values reduce premature failures on slow networks but can make you wait longer before an error is shown; lower values fail faster but are more sensitive to temporary latency. Mode scope: this setting does not control active Live streaming session timing."
+        },
+        "live": {
+          "title": "Live Real-time Streaming",
+          "description": "When enabled with stt-rt models, AivoRelay streams microphone audio directly to Soniox over WebSocket and inserts confirmed tokens while you are speaking. This gives the fastest interactive typing experience, but it also depends more on connection stability than async mode.",
+          "realtimeOnly": "Live streaming is only available for real-time Soniox models (stt-rt-*)."
+        },
+        "languageHints": {
+          "title": "Language Hints",
+          "description": "Type language codes as a comma-separated list in this input field (for example: en, es or en, es, ru). Do not type JSON here. API equivalent for two languages is: { \"language_hints\": [\"en\", \"es\"] }. Soniox is biased toward these languages, which usually improves recognition accuracy and reduces wrong-language guesses. Mode scope: applied in Live mode and used as defaults for Soniox File Transcription; not currently used as-is by the non-live shortcut fallback path, which derives hint from current profile/global language.",
+          "placeholder": "en, es, ru",
+          "supportedLanguagesLink": "Supported languages (Open Web Documentation)",
+          "languageHintsDocsLink": "Language hints docs"
+        },
+        "profileLanguageHintOnly": {
+          "title": "Use Current Profile Language As Hint",
+          "description": "When enabled, AivoRelay ignores the Language Hints list and sends exactly one hint derived from the active profile language (or global language if no profile is active). This keeps Soniox language bias aligned with the profile and avoids stale manual hints. Mode scope: Live mode behavior; this setting does not reconfigure Soniox async file options or non-live shortcut fallback behavior."
+        },
+        "languageHintsStrict": {
+          "title": "Soniox Strict Language Restriction",
+          "titleTooltip": "This option only appears if a Soniox model is used",
+          "description": "Recommended usage: use a single language whenever possible. Language restriction is most robust when only one language is provided. Example: { \"language_hints\": [\"en\"], \"language_hints_strict\": true }. Multiple languages reduce robustness: you can provide more than one language, but accuracy may degrade when language identification becomes ambiguous (for example heavy accents or acoustically similar languages). Example: { \"language_hints\": [\"en\", \"es\"], \"language_hints_strict\": true }. In difficult cases, Soniox may still choose a wrong language/script, so single-language strict mode is strongly recommended when correctness is critical. Mode scope: currently Live mode only; this flag is not sent in non-live shortcut fallback or Soniox async file requests."
+        },
+        "endpointDetection": {
+          "title": "Endpoint Detection",
+          "description": "Lets Soniox detect natural end-of-utterance moments and finalize tokens automatically (emits <end>). In AivoRelay this improves perceived responsiveness because final words stabilize sooner, especially during conversational pauses. Mode scope: intended as Live tuning; in current non-live shortcut fallback this is forced ON internally, and Soniox async file API does not expose this control."
+        },
+        "maxEndpointDelay": {
+          "title": "Max Endpoint Delay (ms)",
+          "description": "Upper bound for endpoint latency after speech stops (500-3000, default 2000). Lower values feel snappier in AivoRelay but may finalize slightly earlier; higher values wait longer, which can preserve accuracy when speech cadence is irregular. Mode scope: Live mode only; not applied in non-live shortcut fallback or Soniox async file transcription."
+        },
+        "keepalive": {
+          "title": "Keepalive Interval (seconds)",
+          "description": "How often keepalive is sent during silence (5-20s). Soniox guidance: send at least once every 20 seconds whenever audio is not being sent. In AivoRelay this keeps the same live session alive between pauses, preserves session context, and reduces reconnect-related instability. Mode scope: Live WebSocket sessions only."
+        },
+        "finalizeTimeout": {
+          "title": "Live Finalization Timeout (ms)",
+          "description": "What you see: when you press Stop, recording ends immediately in UI. What happens next: AivoRelay still waits in background for late Soniox final tokens, up to this timeout, then force-closes the session (100-20000ms). Default is 500ms. Increase this value if last words are often missing; decrease it only if you want even more aggressive completion and can accept occasional tail truncation. If you want almost instant finish, use Instant Stop. Mode scope: Live mode only."
+        },
+        "instantStop": {
+          "title": "Instant Stop (Local Feature)",
+          "description": "AivoRelay-only behavior: on Stop, immediately cancels Soniox live session and ignores late chunks. UX becomes very snappy, but final trailing words are more likely to be cut when network or server finalization is delayed. Mode scope: Live mode only."
+        },
+        "languageIdentification": {
+          "title": "Language Identification",
+          "description": "Requests per-token language metadata from Soniox. In AivoRelay this mostly affects metadata/diagnostics and multilingual analysis flows; it does not directly change normal plain-text insertion behavior. Mode scope: sent in Live mode and Soniox async file jobs; currently not sent in non-live shortcut fallback WebSocket path."
+        },
+        "speakerDiarization": {
+          "title": "Speaker Diarization",
+          "description": "Requests speaker labels in token metadata. In AivoRelay this is mainly useful for multi-speaker scenarios and downstream analysis; regular typing output remains clean text unless speaker labels are explicitly used in a specific flow. Mode scope: sent in Live mode and Soniox async file jobs; currently not sent in non-live shortcut fallback WebSocket path."
+        },
+        "apiKey": {
+          "title": "Soniox API Key",
+          "description": "Stored securely in Windows Credential Manager.",
+          "placeholder": "Enter the key."
+        }
+      },
+      "translateToEnglish": {
+        "label": "Translate to English",
+        "description": "Automatically translate speech from other languages to English during transcription.",
+        "descriptionUnsupported": "Translation is not supported by the {{model}} model.",
+        "descriptionRemoteUnsupported": "Translation is not available in remote transcription mode."
+      },
+      "modelUnload": {
+        "title": "Unload Model",
+        "description": "Automatically free GPU/CPU memory when the model hasn't been used for the specified time",
+        "options": {
+          "never": "Never",
+          "immediately": "Immediately",
+          "min2": "After 2 minutes",
+          "min5": "After 5 minutes",
+          "min10": "After 10 minutes",
+          "min15": "After 15 minutes",
+          "hour1": "After 1 hour",
+          "sec5": "After 5 seconds (Debug)"
+        }
+      },
+      "customWords": {
+        "title": "Custom Words",
+        "description": "Add words that are often misheard or misspelled during transcription. The system will automatically correct similar-sounding words to match your list.",
+        "enabledLabel": "Enable Custom Words",
+        "enabledDescription": "Applies to live transcription. File transcription has its own toggle.",
+        "placeholder": "Add a word",
+        "add": "Add",
+        "remove": "Remove {{word}}",
+        "duplicate": "\"{{word}}\" already exists"
+      }
+    },
+    "postProcessing": {
+      "title": "LLM Post Processing",
+      "help": {
+        "title": "Model Configuration",
+        "description": "Here you can connect to large language model for either post-processing of your transcriptions or for function of AI replacing where the text is cut and sent to the large language model along with your voice message to be returned and pasted when AI responds."
+      },
+      "tellMeMore": {
+        "title": "Tell me more: Connecting the Brain",
+        "headline": "Connect the Intelligence.",
+        "intro": "Your computer handles the hearing (Speech-to-Text), but it needs a \"Brain\" to understand and act on complex instructions like \"Rewrite this email\" or \"Translate to Spanish\". This Brain is provided by LLM (Large Language Model) API services.",
+        "apiKey": {
+          "title": "API Key:",
+          "description": "This is your password to access powerful AI models. You get it from your chosen provider's website after registration.",
+          "securityNote": "Security: Your key is stored locally on this machine and is never sent to our servers."
+        },
+        "provider": {
+          "title": "Provider:",
+          "description": "Choose who provides the intelligence. There are many LLM API providers: OpenAI (GPT-4), Anthropic (Claude), Groq (fast and free tier), Google (Gemini), and aggregators like OpenRouter. You can also use custom/local endpoints."
+        },
+        "model": {
+          "title": "Model:",
+          "description": "Each provider offers different models with varying capabilities, speed, and cost. Generally, larger models are smarter but slower and more expensive."
+        },
+        "prompts": {
+          "title": "Post-Processing Prompts:",
+          "description": "Create custom instructions that run automatically after each transcription. For example: fix grammar, add punctuation, translate, or format as bullet points."
+        },
+        "tip": "Easiest way to start: Register a free account on OpenRouter (openrouter.ai). It gives you access to many models from different providers in one place with pay-as-you-go pricing and some free models to try.",
+        "privacyWarning": {
+          "title": "Privacy Notice",
+          "description": "When you use LLM features (AI Replace, Post-Processing), your text is sent over the Internet to the provider's servers. This includes your transcriptions and any selected text. The provider processes your data according to their privacy policy. Only use providers you trust with your information."
+        }
+      },
+      "sonioxWarning": "You are using the Soniox real-time provider. LLM post-processing is skipped during real-time streaming. These settings will apply when you switch to a local model or OpenAI-compatible provider.",
+      "disabledNotice": "Post processing is currently disabled. Enable it in Debug settings to configure.",
+      "api": {
+        "title": "API Configuration",
+        "provider": {
+          "title": "Provider",
+          "description": "Select an OpenAI-compatible provider."
+        },
+        "appleIntelligence": {
+          "title": "Apple Intelligence",
+          "description": "Runs fully on-device. No API key or network access is required.",
+          "requirements": "Requires an Apple Silicon Mac running macOS Tahoe (26.0) or later. Apple Intelligence must be enabled in System Settings.",
+          "unavailable": "Apple Intelligence is not available on this device. Requires an Apple Silicon Mac running macOS Tahoe (26.0) or later with Apple Intelligence enabled in System Settings."
+        },
+        "baseUrl": {
+          "title": "Base URL",
+          "description": "API base URL for the selected provider. Only the custom provider can be edited.",
+          "placeholder": "https://api.openai.com/v1"
+        },
+        "apiKey": {
+          "title": "API Key",
+          "description": "API key for the selected provider.",
+          "placeholder": "sk-..."
+        },
+        "model": {
+          "title": "Model",
+          "descriptionApple": "Provide an optional numeric token limit or keep the default on-device preset.",
+          "descriptionCustom": "Provide the model identifier expected by your custom endpoint.",
+          "descriptionDefault": "Choose a model exposed by the selected provider.",
+          "placeholderApple": "Apple Intelligence",
+          "placeholderWithOptions": "Search or select a model",
+          "placeholderNoOptions": "Type a model name",
+          "refreshModels": "Refresh models"
+        },
+        "transcription": {
+          "title": "Transcription Post-Processing",
+          "description": "Configure the LLM used to refine your speech-to-text results."
+        }
+      },
+      "prompts": {
+        "title": "Post-Processing Prompts",
+        "selectedPrompt": {
+          "title": "Selected Prompt",
+          "description": "Used only for transcription post-processing. After transcription, ${output} is replaced with the raw transcript and sent to the selected LLM; its response is what gets pasted/sent (fallback: original transcript)."
+        },
+        "noPrompts": "No prompts available",
+        "selectPrompt": "Select a prompt",
+        "createNew": "Create New Prompt",
+        "promptLabel": "Prompt Label",
+        "promptLabelPlaceholder": "Enter prompt name",
+        "promptInstructions": "Prompt Instructions",
+        "promptInstructionsPlaceholder": "Write the instructions to run after transcription. Example: Improve grammar and clarity for the following text: ${output}",
+        "promptTip": "Tip: Use <code>${output}</code> to insert the transcribed text in your prompt.",
+        "outputVariableDoc": {
+          "title": "Required: ${output} Template Variable",
+          "description": "Your prompt <strong>MUST</strong> include <code>${output}</code> to indicate where the transcribed text will be inserted.",
+          "howItWorks": "How it works:",
+          "step1": "After speech-to-text completes, the raw transcript is stored",
+          "step2": "The <code>${output}</code> placeholder in your prompt is replaced with the actual transcript",
+          "step3": "The complete prompt is sent to the LLM for processing",
+          "step4": "The LLM's response replaces your original transcription",
+          "validExample": "✓ Valid prompt example:",
+          "validPrompt": "Fix grammar and punctuation:\n${output}",
+          "invalidExample": "✗ Invalid prompt (missing ${output}):",
+          "invalidPrompt": "Fix grammar and punctuation for the text.",
+          "invalidWarning": "<strong>Warning:</strong> Without <code>${output}</code>, the LLM won't receive your transcript and cannot process it!",
+          "tip": "Position <code>${output}</code> where you want your transcript to appear. You can add instructions before and/or after it."
+        },
+        "updatePrompt": "Update Prompt",
+        "deletePrompt": "Delete Prompt",
+        "createPrompt": "Create Prompt",
+        "cancel": "Cancel",
+        "selectToEdit": "Select a prompt above to view and edit its details.",
+        "createFirst": "Click 'Create New Prompt' above to create your first post-processing prompt."
+      }
+    },
+    "history": {
+      "title": "History",
+      "openFolder": "Open Recordings Folder",
+      "loading": "Loading history...",
+      "empty": "No transcriptions yet. Start recording to build your history!",
+      "copyToClipboard": "Copy transcription to clipboard",
+      "save": "Save transcription",
+      "unsave": "Remove from saved",
+      "delete": "Delete entry",
+      "deleteError": "Failed to delete entry. Please try again.",
+      "shortcut": {
+        "title": "Repaste Shortcut"
+      },
+      "aiReplace": {
+        "badge": "AI Replace",
+        "instruction": "Instruction",
+        "originalSelection": "Original Selection",
+        "response": "AI Response",
+        "noResponse": "Response was never received",
+        "quickTap": "(Quick Tap)"
+      }
+    },
+    "debug": {
+      "title": "Debug",
+      "tools": {
+        "title": "Debug Tools"
+      },
+      "firstStartWizard": {
+        "title": "First Start Wizard",
+        "description": "Open the first start wizard again.",
+        "button": "Open first start wizard"
+      },
+      "overlayError": {
+        "title": "Overlay Error Test",
+        "description": "Show the error overlay with a specific error category.",
+        "button": "Show"
+      },
+      "shortcutEngine": {
+        "title": "Shortcut Engine",
+        "description": "Choose the keyboard shortcut detection method. rdev supports all keys but uses more CPU: read warning in \"tell me more\" below. Tauri is faster but has limited key support.",
+        "options": {
+          "rdev": "rdev (All Keys)",
+          "tauri": "Tauri (High Performance)"
+        },
+        "activeEngine": "Currently active",
+        "restartRequired": {
+          "title": "Restart Required",
+          "description": "The new engine will be active after restarting AivoRelay.",
+          "button": "Restart Now"
+        },
+        "rdevInfo": {
+          "title": "rdev Engine",
+          "description": "Supports all keys including Caps Lock, Num Lock, and modifier-only shortcuts. Processes every keystroke which may use slightly more CPU.",
+          "warning": "⚠️ rdev uses low-level keyboard hooks that may be flagged by antivirus software or blocked by anti-cheat systems in games. If you experience issues, switch to Tauri engine."
+        },
+        "tauriInfo": {
+          "title": "Tauri Engine",
+          "description": "High performance mode using native OS shortcuts. Does not support Caps Lock, Num Lock, Scroll Lock, Pause, or modifier-only shortcuts (e.g., Ctrl+Alt alone)."
+        },
+        "incompatibleWarning": {
+          "title": "Incompatible Shortcuts Will Be Disabled",
+          "description": "The following shortcuts are not supported by the Tauri engine and will be disabled after restart:"
+        },
+        "tellMeMore": {
+          "title": "Tell me more: Shortcut Engines",
+          "intro": "AivoRelay offers two different methods (Engines) for detecting when you press your recording hotkeys. Each has different trade-offs in compatibility, performance, and security.",
+          "tauri": {
+            "title": "Native Engine (Tauri / RegisterHotKey)",
+            "description": "The recommended engine for most users; its limitations are hardcoded into the <code>win32</code> <code>RegisterHotKey</code> API because Windows prioritizes system stability over individual app flexibility. Technically, the OS kernel takes over the keyboard monitoring; AivoRelay remains completely idle until the system posts a <code>WM_HOTKEY</code> message directly to its internal message queue. This architecture provides near-zero overhead because there is no continuous polling and zero risk of system-wide input lag.",
+            "pros": {
+              "title": "Pros:",
+              "minimalOverhead": "Minimal overhead: Windows only wakes AivoRelay when the exact shortcut is pressed.",
+              "security": "Security: Uses official high-level system calls, making it much less likely to be flagged by antivirus or anti-cheat software."
+            },
+            "cons": {
+              "title": "Limitations:",
+              "modifierOnly": "Cannot detect 'modifier-only' shortcuts (e.g., just Ctrl+Shift).",
+              "lockKeys": "Cannot use 'Lock' keys (Caps Lock, Num Lock) as modifiers (though they can be the main key).",
+              "conflicts": "Shortcut registration may fail if another application is already using it."
+            }
+          },
+          "rdev": {
+            "title": "Hook Engine (rdev / SetWindowsHookEx)",
+            "description": "A low-level engine providing unrestricted access by utilizing a <code>WH_KEYBOARD_LL</code> global hook. This mechanism injects a callback procedure into the Windows input processing stream, forcing the OS to pass <i>every single keyboard event</i> system-wide to AivoRelay for inspection before it reaches the active application. While this allows for complex shortcuts (like modifier-only or Lock keys), it is the same mechanism used by keyloggers.",
+            "pros": {
+              "title": "Pros:",
+              "flexibility": "Maximum flexibility: Supports any key combination, including 'modifier-only' shortcuts.",
+              "enhanced": "Enhanced support: Can detect 'Lock' keys and even mouse buttons."
+            },
+            "cons": {
+              "title": "Limitations & Risks:",
+              "security": "Security suspicion: Because it monitors all keystrokes, it may be flagged as 'keylogger-like' by security software.",
+              "antiCheat": "Anti-Cheat risk: Aggressive anti-cheat (like Vanguard or EAC) may block or flag software using global hooks. Use at your own risk when playing online games with anti-cheat protection.",
+              "performance": "Performance: Slightly higher CPU usage as every keystroke must be processed. If the app hangs, it could cause brief input lag.",
+              "harshReality": "Harsh Reality: Even extremely well-established software like AutoHotkey has caused permanent, unappealable bans in games like Apex Legends simply for being active in the background. Anti-cheat systems often monitor the <i>presence</i> of hooks rather than their <i>intent</i>."
+            }
+          },
+          "verdict": {
+            "title": "Recommendation:",
+            "text": "Use Native Engine (Tauri) by default for best performance and security. Switch to Hook Engine (rdev) only if you need a specific shortcut that Tauri doesn't support. Tip: Your mouse or keyboard software can likely remap additional buttons to complex combinations that are inconvenient to use manually, allowing you to use them with the Native Engine."
+          }
+        },
+        "confirmRestart": {
+          "title": "Some Shortcuts Will Be Disabled",
+          "description": "The Tauri engine doesn't support certain shortcuts. They will stop working after restart.",
+          "incompatibleList": "The following shortcuts will be disabled:",
+          "cancel": "Cancel",
+          "confirm": "Restart Anyway"
+        },
+        "error": "Failed to change shortcut engine"
+      },
+      "logDirectory": {
+        "title": "Log Directory",
+        "description": "Location where log files are stored"
+      },
+      "logLevel": {
+        "title": "Log Level",
+        "description": "Set the verbosity of logging"
+      },
+      "updateChecks": {
+        "label": "Check for Updates",
+        "description": "Automatically check for new versions of AivoRelay"
+      },
+      "soundTheme": {
+        "label": "Sound Theme",
+        "description": "Choose a sound theme for recording start and stop feedback"
+      },
+      "wordCorrectionThreshold": {
+        "title": "Word Correction Threshold",
+        "description": "Sensitivity for custom word corrections"
+      },
+      "historyLimit": {
+        "title": "History Limit",
+        "description": "Maximum number of history entries to keep",
+        "entries": "entries"
+      },
+      "recordingRetention": {
+        "title": "Auto-Delete Recordings",
+        "description": "Automatically delete old recordings to save space",
+        "never": "Never",
+        "preserveLimit": "Keep latest {{count}}",
+        "days3": "After 3 days",
+        "weeks2": "After 2 weeks",
+        "months3": "After 3 months",
+        "placeholder": "Select retention period..."
+      },
+      "alwaysOnMicrophone": {
+        "label": "Always-On Microphone",
+        "description": "Keep microphone active for faster response"
+      },
+      "clamshellMicrophone": {
+        "title": "Clamshell Microphone",
+        "description": "Microphone to use when laptop lid is closed"
+      },
+      "postProcessingToggle": {
+        "label": "Post-Processing",
+        "description": "Enable AI-powered text refinement after transcription"
+      },
+      "muteWhileRecording": {
+        "label": "Mute While Recording",
+        "description": "Mute system audio during recording"
+      },
+      "appendTrailingSpace": {
+        "label": "[Legacy] Append Trailing Space",
+        "description": "[Legacy] Deprecated debug option, no longer used."
+      },
+      "filterSilence": {
+        "label": "Filter Silence",
+        "description": "Use voice activity detection to remove silence from recordings before transcription. Try disabling if encountering issues, like parts of the speech getting removed. Disabling may result in more frequent \"hallucinations\" in the output.",
+        "sonioxRealtimeNote": "Does not apply to Soniox realtime mode."
+      },
+      "paths": {
+        "appData": "App Data:",
+        "models": "Models:",
+        "settings": "Settings:"
+      }
+    },
+    "about": {
+      "title": "About",
+      "version": {
+        "title": "Version",
+        "description": "Current version of AivoRelay"
+      },
+      "appDataDirectory": {
+        "title": "App Data Directory",
+        "description": "Location where AivoRelay stores its data"
+      },
+      "sourceCode": {
+        "title": "Source Code",
+        "description": "View source code and contribute to this project",
+        "button": "View on GitHub"
+      },
+      "supportDevelopment": {
+        "title": "Support Original Author",
+        "description": "Support the developer of the original Handy project",
+        "button": "Donate to Original Author of Handy"
+      },
+      "supportFork": {
+        "title": "Support this Fork - AivoRelay",
+        "description": "Support the developer of this fork",
+        "button": "Donate to author of fork (AivoRelay)"
+      },
+      "acknowledgments": {
+        "title": "Acknowledgments",
+        "whisper": {
+          "title": "Whisper.cpp",
+          "description": "High-performance inference of OpenAI's Whisper automatic speech recognition model",
+          "details": "AivoRelay uses Whisper.cpp for fast, local speech-to-text processing. Thanks to the amazing work by Georgi Gerganov and contributors."
+        },
+        "vulkan": {
+          "title": "Vulkan Loader",
+          "description": "GPU acceleration for local speech recognition models",
+          "details": "AivoRelay bundles the Vulkan Loader (vulkan-1.dll) for GPU-accelerated inference. Licensed under Apache 2.0 by The Khronos Group. License file is provided in THIRD_PARTY_LICENSES.md"
+        }
+      },
+      "forkInfo": {
+        "title": "Project Origin",
+        "description": "AivoRelay is a feature-rich fork of the open-source Handy project, adding advanced LLM workflows, AI Replace, and Windows integrations.",
+        "button": "View Upstream Project (Handy)"
+      },
+      "license": {
+        "title": "License",
+        "description": "AivoRelay is released under the MIT License.",
+        "viewUpstream": "View Upstream License"
+      },
+      "contactAuthor": {
+        "title": "Contact Author",
+        "description": "Have questions or feedback? Reach out to the author of this fork.",
+        "button": "Send Email"
+      },
+      "reportIssues": {
+        "title": "Report Issues",
+        "description": "Found a bug or have a feature request? Open an issue on GitHub.",
+        "button": "Open Issues"
+      },
+      "moreProjects": {
+        "title": "More Free & Open Source Software from Author",
+        "oneClickPrompts": {
+          "title": "OneClickPrompts",
+          "description": "Your Quick Prompt Companion for Multiple AI Chats! Insert frequently used prompts with a single click across ChatGPT, Claude, Gemini, DeepSeek, Copilot, and more. Free, open-source Chrome extension that respects your privacy."
+        },
+        "console2Ai": {
+          "title": "Console2Ai",
+          "description": "Send PowerShell buffer to AI"
+        },
+        "aiForBeginners": {
+          "title": "(Article) AI for Complete Beginners",
+          "description": "Guide to LLMs"
+        },
+        "pingPlotter": {
+          "title": "Ping-Plotter",
+          "description": "PowerShell only Ping Plotting script"
+        }
+      }
+    },
+    "browserConnector": {
+      "help": {
+        "title": "What is Browser Connector?",
+        "description": "Browser Connector sends your voice transcriptions directly to AI chat interfaces (like ChatGPT, Claude) through the <link>AivoRelay Connector</link> Chrome extension.",
+        "feature1": "Speak and send messages directly to ChatGPT or other AI chats",
+        "feature2": "Use \"Send Transcription + Selection\" to include selected text as context",
+        "feature3": "Optional LLM processing before sending (e.g., translate, reformat)",
+        "feature4": "Security Recommendation: You should change the connection password. On a fresh install, the extension uses a default password that could allow other programs to intercept your communication. Changing it here will automatically update the extension if it is connected. For maximum security, we recommend doing this while offline to prevent any local interference during the handshake."
+      },
+      "tellMeMore": {
+        "title": "How to Install the Browser Extension",
+        "headline": "Bridge the gap to the Web.",
+        "intro": "The AivoRelay Connector Chrome extension connects this desktop app to AI chat tabs in your browser.",
+        "getExtension": {
+          "title": "Get the Extension:",
+          "step1": "Download from GitHub: <link>AivoRelay Connector</link>",
+          "step2": "Or clone the repository to your computer"
+        },
+        "install": {
+          "title": "Install in Chrome/Edge:",
+          "step1": "Open <code>chrome://extensions</code> in your browser",
+          "step2": "Enable \"Developer mode\" (toggle in the top right)",
+          "step3": "Click \"Load unpacked\" button",
+          "step4": "Select the folder where you downloaded/extracted the extension"
+        },
+        "setup": {
+          "title": "Connect to AivoRelay:",
+          "step1": "Make sure the \"Extension Status\" above shows the server is running",
+          "step2": "Open ChatGPT, Claude, or another supported AI chat in a browser tab",
+          "step3": "Click the extension icon in your browser toolbar (or use the floating panel that appears on supported sites)",
+          "step4": "Click \"Bind to this tab\" to connect",
+          "step5": "The extension icon should turn green when connected",
+          "pinTip": "Tip: Pin the extension to your toolbar for quick access - click the puzzle icon in Chrome and pin AivoRelay Connector"
+        },
+        "supported": {
+          "title": "Supported Sites:",
+          "description": "ChatGPT, Claude, Perplexity, Gemini, Grok, and Google AI Studio"
+        },
+        "tip": "Once connected, use the shortcuts configured below to send voice transcriptions directly to your AI chat!"
+      },
+      "status": {
+        "sectionTitle": "Extension Status",
+        "title": "Extension Connection",
+        "description": "Real-time connection status with the browser extension.",
+        "online": "Online",
+        "offline": "Offline",
+        "waiting": "Waiting...",
+        "loading": "Loading...",
+        "serverStopped": "Server Stopped",
+        "never": "Never",
+        "justNow": "Just now",
+        "secondsAgo": "{{count}}s ago",
+        "minutesAgo": "{{count}}m ago",
+        "hoursAgo": "{{count}}h ago",
+        "lastSeen": "Last seen: {{time}}",
+        "port": "Port {{port}}",
+        "serverError": "Server Error",
+        "copyError": "Copy error details",
+        "errorHint": "The port may be in use by another application. Try a different port in Connection Settings below, or close the conflicting application."
+      },
+      "shortcuts": {
+        "title": "Shortcuts"
+      },
+      "autoOpen": {
+        "title": "Auto-Open Tab",
+        "description": "Automatically open a new browser tab when no tab is bound to the extension. This allows seamless hands-free sending without manually selecting a tab first.",
+        "enabled": {
+          "label": "Enable Auto-Open",
+          "description": "Opens ChatGPT/Claude automatically if no tab has the AivoRelay Connector extension active."
+        },
+        "site": {
+          "title": "Target Site",
+          "description": "Choose which AI chat site to open automatically.",
+          "placeholder": "Select a site...",
+          "options": {
+            "chatgpt": "ChatGPT",
+            "claude": "Claude"
+          }
+        }
+      },
+      "screenshot": {
+        "title": "Screenshot Settings",
+        "description": "Configure screenshot capture for sending images with voice instructions to the extension.",
+        "method": {
+          "title": "Capture Method",
+          "description": "Choose how screenshots are captured.",
+          "external": "External Program (ShareX / Command Line)",
+          "native": "Native (Built-in Region Selector)"
+        },
+        "nativeMode": {
+          "title": "Native Picker Mode",
+          "description": "Choose how the built-in region selector works. Live Desktop is the fastest.",
+          "placeholder": "Select a mode...",
+          "liveDesktop": "Live Desktop (Fast)",
+          "screenshotBackground": "Screenshot Background (Legacy)"
+        },
+        "command": {
+          "title": "Capture Command",
+          "description": "Command to run for capturing a screenshot region. ShareX is recommended on Windows."
+        },
+        "warning": "This is a risky feature. The last screenshot detection might not be perfect, and you could accidentally send the wrong image to a web chat. Use with caution, and ensure no unintended screenshots are in the directory. You have been warned.",
+        "folder": {
+          "title": "Screenshots Folder",
+          "description": "Folder where screenshots are saved. Environment variables like %USERPROFILE% are supported."
+        },
+        "includeSubfolders": {
+          "title": "Include Subfolders",
+          "description": "Enable if ShareX organizes screenshots by date folders (e.g., 2024-01/)."
+        },
+        "requireRecent": {
+          "title": "Require Recent Screenshot",
+          "description": "Ignore old screenshots. Disable to use the newest file in folder even if capture fails."
+        },
+        "timeout": {
+          "title": "Screenshot Timeout",
+          "description": "How long to wait for ShareX to save. Increase for slow drives or network folders.",
+          "unit": "seconds"
+        },
+        "quickTap": {
+          "title": "Allow Quick Tap",
+          "description": "Enable to send without speaking. Usage: Quickly tap your hotkey and do not say anything to send the screenshot with the default prompt.",
+          "threshold": {
+            "title": "Quick Tap Threshold",
+            "description": "Maximum duration to consider a tap as a 'Quick Tap'.",
+            "suffix": "ms"
+          },
+          "defaultPrompt": {
+            "title": "Default Prompt (Quick Tap)",
+            "description": "Prompt used when sending a screenshot without voice instruction.",
+            "placeholder": "Look at this picture and provide a helpful response."
+          }
+        }
+      },
+      "connection": {
+        "title": "Connection Settings",
+        "host": {
+          "title": "Host",
+          "description": "The host address of the AivoRelay Connector server."
+        },
+        "port": {
+          "title": "Port",
+          "description": "The port number of the AivoRelay Connector server.",
+          "errorRange": "Port must be {{min}} or higher"
+        },
+        "path": {
+          "title": "Path",
+          "description": "The endpoint path for sending messages."
+        },
+        "password": {
+          "title": "Connection Password",
+          "description": "Password to authenticate the extension. Must match in both AivoRelay and the extension.",
+          "defaultWarning": {
+            "title": "Security Warning: Default Password",
+            "description": "You are currently using the default password. We highly recommend changing it to a unique one. Changing it here will automatically update the extension if it is currently connected. For maximum security, we recommend performing this change while offline to prevent other programs from intercepting the initial handshake."
+          }
+        },
+        "endpoint": {
+          "title": "Endpoint URL",
+          "description": "The full URL where transcriptions will be sent."
+        }
+      },
+      "prompts": {
+        "title": "Send Transcription + Selection Prompts",
+        "description": "Customize how selected text and voice instructions are formatted when using \"Send Transcription + Selection to Extension\".",
+        "systemPrompt": {
+          "title": "System Prompt",
+          "description": "System prompt used for formatting the message."
+        },
+        "userPrompt": {
+          "title": "User Prompt Template",
+          "description": "Template for combining instruction and selection. Supports ${instruction} and ${output}."
+        },
+        "quickTap": {
+          "title": "Allow Quick Tap",
+          "description": "Enable to send without speaking. Usage: Quickly tap your hotkey and do not say anything to send just the selection.",
+          "threshold": {
+            "title": "Quick Tap Threshold",
+            "description": "Maximum duration to consider a tap as a 'Quick Tap'.",
+            "suffix": "ms"
+          },
+          "systemPrompt": {
+            "title": "System Prompt (Quick Tap)",
+            "description": "Optional instruction prepended to your selection (format: SYSTEM:\\n[Prompt]\\n\\n[Selection]). Leave empty to send only the text."
+          }
+        }
+      }
+    },
+    "aiReplace": {
+      "help": {
+        "title": "About AI Replace",
+        "description": "Select text, speak an instruction, and let the LLM transform the text. If no text is selected, it generates new content based on the instruction.",
+        "step1": "Edit, refactor, or translate text in any application using natural language.",
+        "step2": "Press the shortcut and speak your instruction (e.g., \"translate to French\")",
+        "step3": "AI replaces your selection with the transformed result",
+        "configRequiredTitle": "Configuration Required",
+        "configRequiredBody": "This feature requires an active LLM API connection to process instructions. Local speech models only handle speech-to-text conversion. Configure an API key in the API Configuration section at the bottom of this page.",
+        "proTipTitle": "Pro Tip: Generating New Text",
+        "proTipBody": "If you do not select any text, you can ask AI to write new content from scratch."
+      },
+      "shortcuts": {
+        "title": "Shortcut"
+      },
+      "api": {
+        "title": "AI Replace (Text Selection)",
+        "description": "Configure the LLM used for the AI Replace feature. You can use separate settings or the same as post-processing.",
+        "sameAsPostProcessing": "Use same settings as Transcription Post-Processing",
+        "sameAsPostProcessingOption": "Same as Post-Processing",
+        "differentSettings": "Use separate settings for AI Replace",
+        "usingPostProcessingModel": "Using Post-Processing Model: {{model}}"
+      },
+      "noSelection": {
+        "title": "Without Selection Mode",
+        "description": "When no text is selected, AI can generate new text based on your voice instruction.",
+        "allowToggle": {
+          "label": "Allow Without Selection",
+          "description": "Generate new text from voice alone, without selecting anything first."
+        },
+        "systemPrompt": {
+          "title": "System Prompt (No Selection)",
+          "description": "System prompt used when generating text from scratch.",
+          "variables": "Available variables: ${instruction} (your voice), ${current_app}, ${language}, ${profile_name}, ${time_local}, ${date_iso}, ${short_prev_transcript}"
+        },
+        "userPrompt": {
+          "title": "User Prompt (No Selection)",
+          "description": "Message body sent to AI when no text is selected."
+        }
+      },
+      "quickTap": {
+        "title": "Quick Tap Mode",
+        "description": "When you tap the key without speaking.",
+        "allowQuickTap": {
+          "label": "Allow Quick Tap",
+          "description": "Enable to send without speaking. Usage: Quickly tap your hotkey and do not say anything to automatically improve/fix the selected text. Works best with Push-to-Talk mode enabled."
+        },
+        "systemPrompt": {
+          "title": "System Prompt (Quick Tap)",
+          "description": "System prompt used when you just tap the key without speaking (e.g. 'Fix grammar')."
+        },
+        "userPrompt": {
+          "title": "User Prompt (Quick Tap)",
+          "description": "Message body sent to AI in quick-tap mode."
+        },
+        "threshold": {
+          "title": "Quick Tap Threshold",
+          "description": "Maximum duration to consider a tap as a 'Quick Tap'.",
+          "suffix": "ms"
+        }
+      },
+      "promptHelp": {
+        "toggleLabel": "Variables & examples",
+        "exampleLabel": "Template example:",
+        "modeNotes": {
+          "noSelection": "No-selection mode: AI generates from instruction only; ${output}/${selection} are empty.",
+          "quickTap": "Quick-tap mode: ${instruction} is always empty.",
+          "withSelection": "With-selection mode: include both ${instruction} and ${output}/${selection}."
+        },
+        "variables": {
+          "instruction": "Your spoken words (voice transcript)",
+          "output": "Selected text (empty when no text is selected)",
+          "selection": "Same as ${output}",
+          "currentApp": "Active window title (e.g. Notepad, VS Code)",
+          "language": "Transcription language code (e.g. en, fr, de)",
+          "profileName": "Active transcription profile name",
+          "timeLocal": "Local date/time (e.g. Wednesday, Feb 19, 2026 3:45 PM)",
+          "dateIso": "ISO 8601 date (e.g. 2026-02-19T15:45:00+05:00)",
+          "shortPrevTranscript": "Most recent prior transcription in the same app"
+        },
+        "examples": {
+          "noSelection": "INSTRUCTION:\n${instruction}",
+          "quickTap": "TEXT:\n${output}",
+          "withSelection": "INSTRUCTION:\n${instruction}\n\nTEXT:\n${output}"
+        },
+        "tooltips": {
+          "systemPrompt": {
+            "noSelection": "Sent first as the system message. Use it for stable rules like tone, output format, and hard constraints. No-selection mode: this drives pure text generation.",
+            "quickTap": "Sent first as the system message. Use it for stable rules like tone, output format, and hard constraints. Quick-tap mode: this controls rewrite behavior when no voice instruction is provided.",
+            "withSelection": "Sent first as the system message. Use it for stable rules like tone, output format, and hard constraints. With-selection mode: this defines how selected text should be transformed."
+          },
+          "userPrompt": {
+            "noSelection": "Sent second as the user message after variable substitution. Use it as the dynamic request template. No-selection mode: usually use ${instruction}; ${output}/${selection} are empty.",
+            "quickTap": "Sent second as the user message after variable substitution. Use it as the dynamic request template. Quick-tap mode: ${instruction} is empty, so rely on ${output}/${selection}.",
+            "withSelection": "Sent second as the user message after variable substitution. Use it as the dynamic request template. With-selection mode: combine ${instruction} (what to do) with ${output}/${selection} (what to edit)."
+          }
+        }
+      },
+      "withSelection": {
+        "title": "With Selection Mode",
+        "description": "Configure how AI processes your selected text with voice instructions.",
+        "systemPrompt": {
+          "title": "System Prompt",
+          "description": "System prompt that guides AI to produce paste-ready output."
+        },
+        "userPrompt": {
+          "title": "User Prompt Template",
+          "description": "How your voice + selected text are sent to AI. Edit to customize the format."
+        },
+        "variables": "Available variables: ${instruction} (your voice), ${output} (selected text)",
+        "maxChars": {
+          "title": "Max Characters",
+          "description": "Limit selection size to avoid high API costs. Skips processing if exceeded.",
+          "suffix": "characters"
+        },
+        "restoreOnError": {
+          "label": "Attempt Restore On Error",
+          "description": "Best-effort: if AI Replace fails or is cancelled after cutting selection, try to paste the original text back."
+        }
+      }
+    },
+    "extendedThinking": {
+      "title": "Extended Thinking",
+      "description": "Enable reasoning tokens for compatible models (e.g., Claude Sonnet on OpenRouter). The model will \"think\" before responding, which may improve complex tasks but uses more tokens.",
+      "budget": {
+        "title": "Reasoning Budget",
+        "description": "Maximum tokens the model can use for internal reasoning. Minimum 1024. Higher values allow more complex thinking.",
+        "tokens": "tokens"
+      }
+    }
+  },
+  "footer": {
+    "downloadingModel": "Downloading {{model}}...",
+    "checkingUpdates": "Checking for updates...",
+    "updateAvailable": "Update available: {{version}}",
+    "updateAvailableShort": "Update available",
+    "upToDate": "Up to date",
+    "downloadUpdate": "Download Update",
+    "restart": "Restart",
+    "updateCheckingDisabled": "Update Checking Disabled",
+    "downloading": "Downloading... {{progress}}%",
+    "installing": "Installing...",
+    "preparing": "Preparing...",
+    "checkForUpdates": "Check for updates",
+    "vramLabel": "VRAM",
+    "vramUnavailable": "VRAM N/A",
+    "vramLoading": "VRAM...",
+    "vramSystemFreeCompact": "Free {{free}}/{{total}} GB",
+    "vramLastUpdated": "Updated {{time}}",
+    "vramClickToRefresh": "Click to refresh VRAM usage",
+    "vramUnknownAdapter": "Unknown adapter",
+    "vramTooltipAdapter": "GPU: {{adapter}}",
+    "vramTooltipAppUsed": "AivoRelay used: {{used}} GB (current process usage)",
+    "vramTooltipAppBudget": "AivoRelay budget: {{budget}} GB (budget available to this process)",
+    "vramTooltipAppFree": "AivoRelay free: {{free}} GB (budget minus current process usage)",
+    "vramTooltipSystemUsed": "System used: {{used}} GB (all processes on this GPU)",
+    "vramTooltipSystemFree": "System free: {{free}} / {{total}} GB (total is physical VRAM)"
+  },
+  "common": {
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "reset": "Reset",
+    "add": "Add",
+    "remove": "Remove",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "update": "Update",
+    "close": "Close",
+    "open": "Open",
+    "default": "Default",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "on": "On",
+    "off": "Off",
+    "yes": "Yes",
+    "no": "No",
+    "noOptionsFound": "No options found",
+    "copied": "Copied!",
+    "tristate": {
+      "global": "Global",
+      "on": "On",
+      "off": "Off"
+    }
+  },
+  "accessibility": {
+    "permissionsRequired": "Accessibility Permissions Required",
+    "permissionsDescription": "AivoRelay needs accessibility permissions to type transcribed text.",
+    "openSettings": "Open System Settings",
+    "dismiss": "Dismiss"
+  },
+  "errors": {
+    "loadDirectory": "Error loading directory: {{error}}"
+  },
+  "appLanguage": {
+    "title": "Application Language",
+    "description": "Change the language of the AivoRelay interface",
+    "englishOnlyNote": "Sorry, I mostly only made english version of this application."
+  },
+  "overlay": {
+    "transcribing": "Transcribing...",
+    "finalizing": "Finalizing...",
+    "decapitalizationIndicator": "Decapitalization",
+    "errors": {
+      "auth": {
+        "title": "Check API key",
+        "hint": "Open Settings and verify the API key for this provider."
+      },
+      "rateLimited": {
+        "title": "Rate limit reached",
+        "hint": "Wait a moment and try again."
+      },
+      "billing": {
+        "title": "Billing required",
+        "hint": "Check provider balance, quota, or subscription."
+      },
+      "badRequest": {
+        "title": "Request rejected",
+        "hint": "Check model, server URL, or provider settings."
+      },
+      "tlsCertificate": {
+        "title": "Certificate error",
+        "hint": "Check the HTTPS certificate or use a trusted server URL."
+      },
+      "tlsHandshake": {
+        "connectTitle": "Secure connection failed",
+        "connectHint": "Check server URL, proxy, VPN, or TLS settings.",
+        "title": "Connection lost",
+        "hint": "The live session stopped. Check internet and start again."
+      },
+      "timeout": {
+        "connectTitle": "Server took too long",
+        "connectHint": "Check internet or server URL and try again.",
+        "title": "Request timed out",
+        "hint": "Try again when the connection is stable."
+      },
+      "network": {
+        "connectTitle": "Can't reach server",
+        "title": "Connection lost",
+        "hint": "Check internet, VPN, or server URL and try again.",
+        "streamHint": "The live session stopped. Check internet and start again."
+      },
+      "server": {
+        "title": "Server error",
+        "hint": "The provider is unavailable right now. Try again soon."
+      },
+      "parse": {
+        "title": "Bad server response",
+        "hint": "Try again or check provider compatibility settings."
+      },
+      "extensionOffline": {
+        "title": "Extension offline",
+        "hint": "Reconnect the browser extension and try again."
+      },
+      "microphone": {
+        "title": "Microphone unavailable",
+        "hint": "Check mic access, selected device, or other apps using it."
+      },
+      "unknown": {
+        "title": "Transcription failed",
+        "hint": "Try again. If it keeps happening, check the logs."
+      }
+    }
+  },
+  "transcribeFile": {
+    "title": "Transcribe Audio File",
+    "description": "Upload an audio file and transcribe it to text. Supports WAV, MP3, M4A, OGG, FLAC, and WebM formats.",
+    "defaultProfile": "Default (Global)",
+    "dropZone": {
+      "title": "Drop audio file here or click to browse",
+      "subtitle": "Select an audio file to transcribe",
+      "formats": "WAV, MP3, M4A, OGG, FLAC, WebM"
+    },
+    "profileLabel": "Transcription profile",
+    "usingProfile": "Using profile",
+    "outputMode": {
+      "textarea": "Show in text area",
+      "file": "Save to Documents (.txt)"
+    },
+    "outputFormat": {
+      "label": "Output Format",
+      "hint": "Accurate timestamps (SRT/VTT) require a local model. Remote STT returns text-only output in this version."
+    },
+    "customWords": {
+      "label": "Apply Custom Words",
+      "hint": "Applies your Custom Words list to this file transcription only."
+    },
+    "modelOverride": {
+      "label": "Override Model",
+      "placeholder": "Select a model...",
+      "hint": "Select a specific local model for this transcription. Local models support accurate timestamping for SRT/VTT."
+    },
+    "soniox": {
+      "title": "Soniox File Transcription Options",
+      "usesGlobalDefaults": "Defaults are loaded from your global Soniox API settings. You can override them for this transcription.",
+      "autoSwitchNotice": "Soniox API detected. We are auto switching for the following model: {{targetModel}}. Selected model was '{{selectedModel}}'. Reason: Transcribe File uses Soniox async endpoint (/v1/transcriptions), and latest-only mode enforces the latest async model.",
+      "languageHintsLabel": "Language hints (comma-separated, not JSON)",
+      "languageHintsPlaceholder": "e.g. en, es, ru",
+      "speakerDiarizationLabel": "Enable speaker diarization",
+      "languageIdentificationLabel": "Enable language identification",
+      "invalidHints": "Unsupported Soniox language hints: {{hints}}"
+    },
+    "transcribe": "Transcribe",
+    "transcribing": "Transcribing...",
+    "clear": "Clear",
+    "result": "Transcription Result",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "savedTo": "Saved to",
+    "unsupportedFormat": "Unsupported format: .{{format}}. Supported: {{supported}}",
+    "usePicker": "Drag & drop is not supported. Please click to select a file.",
+    "recordingInProgress": "Recording in progress. Please wait for it to finish."
+  },
+  "textReplacement": {
+    "title": "Text Processing",
+    "description": "Automatically replace text patterns in transcriptions. Useful for fixing commonly misheard words or applying consistent formatting.",
+    "enable": "Enable Text Replacement",
+    "enableDescription": "Apply replacement rules to all transcriptions after processing.",
+    "outputWhitespaceTitle": "Output Whitespace",
+    "outputWhitespaceDescription": "Configure how leading/trailing spaces are normalized in final transcription output.",
+    "outputWhitespaceLeadingRemoveLabel": "Remove leading space if provider returned one",
+    "outputWhitespaceLeadingRemoveDescription": "If output starts with whitespace, remove it.",
+    "outputWhitespaceLeadingAddLabel": "Add leading space if provider did not return one",
+    "outputWhitespaceLeadingAddDescription": "If output starts without whitespace, prefix one space.",
+    "outputWhitespaceTrailingRemoveLabel": "Remove trailing space if provider returned one",
+    "outputWhitespaceTrailingRemoveDescription": "If output ends with whitespace, remove it.",
+    "outputWhitespaceTrailingAddLabel": "Add trailing space if provider did not return one",
+    "outputWhitespaceTrailingAddDescription": "If output ends without whitespace, append one space.",
+    "cleanupTitle": "Speech Clean-up",
+    "cleanupDescription": "Automatically remove common speech artifacts from the final text.",
+    "beforeLlm": "Apply Before LLM Post-Processing",
+    "beforeLlmDescription": "When enabled, text replacements are applied BEFORE LLM processing. This prevents the LLM from modifying your replacement patterns.",
+    "decapitalizeAfterEditTitle": "Decapitalize After Manual Edit",
+    "decapitalizeAfterEditGroupDescription": "Independent feature: monitors your edit key and can lowercase the next suitable transcript chunk even when Text Replacement rules are disabled.",
+    "decapitalizeAfterEditDescription": "Passively monitor a primary key (default: Backspace), with an optional secondary key. After pressing either one, the next suitable transcription chunk can start with lowercase to avoid unwanted sentence capitalization.",
+    "decapitalizeAfterEditEnableLabel": "Enable Decapitalize After Edit Key",
+    "decapitalizeAfterEditEnableDescription": "Use a passive keyboard hook (non-blocking) to detect manual edits and lowercase the next matching chunk.",
+    "decapitalizeAfterEditKeyLabel": "Monitored Key",
+    "decapitalizeAfterEditKeyDescription": "Click the field and press any key or key combination. Monitoring is passive, and any combo containing the monitored key also counts.",
+    "decapitalizeAfterEditComboHint": "If you choose Backspace, Ctrl+Backspace also triggers.",
+    "decapitalizeAfterEditSecondaryKeyEnableLabel": "Enable Secondary Monitored Key (OR)",
+    "decapitalizeAfterEditSecondaryKeyEnableDescription": "Default is OFF. When enabled, pressing either primary or secondary key triggers decapitalize monitoring.",
+    "decapitalizeAfterEditSecondaryKeyDescription": "Optional second key. Works with OR logic together with the primary key.",
+    "decapitalizeAfterEditConflictWarningTitle": "Potential overlap with other shortcuts:",
+    "decapitalizeAfterEditConflictWarningDescription": "Decap monitor may also trigger when these shortcuts are pressed.",
+    "decapitalizeAfterEditTimeoutLabel": "Trigger Timeout",
+    "decapitalizeAfterEditTimeoutDescription": "How long (in milliseconds) the decapitalize trigger stays active after pressing a monitored key.",
+    "decapitalizeAfterEditStandardPostMonitorLabel": "Standard STT Post-stop Monitor Window",
+    "decapitalizeAfterEditStandardPostMonitorDescription": "After stopping a standard (non-realtime) recording, keep listening for monitored keys for this many milliseconds. 0 disables this extra window.",
+    "decapitalizeAfterEditCaptureButton": "Capture Key",
+    "decapitalizeAfterEditCaptureButtonListening": "Press keys...",
+    "decapitalizeAfterEditTellMeMoreTitle": "Tell me more: Decapitalize After Manual Edit",
+    "decapitalizeAfterEditHowItWorksTitle": "How it works",
+    "decapitalizeAfterEditStandardModeTitle": "Standard STT:",
+    "decapitalizeAfterEditStandardModeDesc": "after stop-recording in standard STT, AivoRelay can keep monitoring for the configured post-stop window. If you press the monitored key there, the next matching uppercase-start output is decapitalized.",
+    "decapitalizeAfterEditRealtimeModeTitle": "Realtime API:",
+    "decapitalizeAfterEditRealtimeModeDesc": "while live chunk typing is running, the next incoming matching chunk that starts uppercase is decapitalized immediately, then the trigger is consumed.",
+    "decapitalizeAfterEditLanguageNote": "If the language/script has no uppercase/lowercase distinction, nothing is changed.",
+    "decapitalizeAfterEditExampleTitle": "Example",
+    "decapitalizeAfterEditExample1": "You dictated: This is knight.",
+    "decapitalizeAfterEditExample2": "You delete the last word with Backspace.",
+    "decapitalizeAfterEditExample3": "You dictate again: night.",
+    "decapitalizeAfterEditExample4": "Result becomes: This is night. (not This is Night.)",
+    "helpTitle": "How to use special characters",
+    "escapeSequences": "Escape Sequences",
+    "escapeIntro": "Use these codes to match or insert special characters:",
+    "escapeNewline": "Line break (LF - Unix/Mac style)",
+    "escapeCRLF": "Line break (CRLF - Windows style)",
+    "escapeCarriageReturn": "Carriage return (CR - old Mac style)",
+    "escapeTab": "Tab character",
+    "escapeBackslash": "Literal backslash",
+    "escapeUnicode": "Unicode character (e.g., \\u{200D} for Zero Width Joiner)",
+    "optionsTitle": "Options",
+    "caseSensitiveTitle": "Case Sensitive",
+    "caseSensitiveDesc": "When enabled, 'Hello' and 'hello' are treated as different. When disabled, both will match.",
+    "caseSensitiveTooltip": "Toggle case sensitivity",
+    "caseSensitiveShort": "Aa",
+    "regexTitle": "Regular Expression",
+    "regexDesc": "Enable to use regex patterns for advanced matching. Use $1, $2 in replacement for capture groups.",
+    "regexTooltip": "Toggle regex mode",
+    "regexShort": ".*",
+    "examples": "Examples",
+    "exampleTypo": "(fix typo)",
+    "exampleParagraph": "(double-space after periods)",
+    "exampleFormal": "(formal style)",
+    "exampleRegex": "(remove repeated words)",
+    "noteTitle": "Note:",
+    "noteContent": "For Windows line endings conversion, consider using the 'Convert LF to CRLF' option in Advanced settings instead — it handles this automatically for clipboard paste operations.",
+    "fromPlaceholder": "Find text...",
+    "toPlaceholder": "Replace with...",
+    "emptyValue": "(empty)",
+    "delete": "Delete rule",
+    "save": "Save",
+    "cancel": "Cancel",
+    "clickToEdit": "Click to edit",
+    "empty": "No replacement rules yet. Add one above to get started.",
+    "fuzzyWordCorrectionTitle": "Fuzzy Word Correction",
+    "fuzzyWordCorrectionDescription": "Add words that are often misheard (names, technical terms). The system will automatically correct similar-sounding words.",
+    "fuzzyHowItWorksTitle": "How Fuzzy Correction Works",
+    "fuzzyHowItWorksIntro": "This algorithm fixes misheard words by comparing them to your custom list using two methods:",
+    "fuzzySoundsLikeTitle": "Sounds Like (Phonetic):",
+    "fuzzySoundsLikeDescription": "It recognizes that \"edge\" and \"etch\" sound similar.",
+    "fuzzyLooksLikeTitle": "Looks Like (Levenshtein):",
+    "fuzzyLooksLikeDescription": "It catches typos like \"srart\" instead of \"start\".",
+    "fuzzyTip": "Tip: If it corrects words too aggressively, lower the sensitivity slider below.",
+    "multiWordMatchingLabel": "Enable Multi-word Matching (N-grams)",
+    "multiWordMatchingDescription": "Match up to 3 spoken tokens as one custom term (example: 'Chat G P T' -> 'ChatGPT'). Disable if corrections are too aggressive.",
+    "correctionSensitivityLabel": "Correction Sensitivity",
+    "correctionSensitivityDescription": "Threshold for fuzzy match score (0.0 = exact match only, 1.0 = accept any). Default 0.18 means a word must be ~82% similar to be corrected.",
+    "sonioxRealtimeChunkTitle": "Soniox Realtime Chunks",
+    "sonioxRealtimeChunkDescription": "Controls how Soniox Live chunk text is corrected before insertion. Default: both options are OFF.",
+    "sonioxRealtimeChunkFuzzyLabel": "Enable Fuzzy Word Correction for Soniox Live Chunks",
+    "sonioxRealtimeChunkFuzzyDescription": "Uses typo-tolerant matching from Custom Words on each live chunk. If OFF, chunks skip fuzzy correction but regular Text Replacement rules still run.",
+    "sonioxRealtimeChunkSafetyBufferLabel": "Keep Safety Buffer for Cross-chunk Matching",
+    "sonioxRealtimeChunkSafetyBufferDescription": "Keeps the newest ~3 words briefly so fuzzy correction can match across chunk boundaries. This buffer is used only when fuzzy correction is ON. It delays pasting by about those 3 words, so live output may feel a bit slower (often not noticeable).",
+    "sonioxRealtimeChunkBehaviorGuide": "For fastest live appearance, keep both OFF. Enable both only when you need better cross-chunk fuzzy correction."
+  }
+}
